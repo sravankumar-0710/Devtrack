@@ -36,8 +36,23 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
   const [showPomoSettings, setShowPomoSettings] = useState(false);
 
   const timer    = useTimer();
-  const pomodoro = usePomodoro(undefined, (newPhase) => {
+  const pomodoro = usePomodoro(undefined, (newPhase, meta = {}) => {
     playAlarm();
+    if (meta.completedPhase === "work" && !meta.skipped && meta.duration > 0) {
+      const categoryId = timer.sessionMeta.categoryId || categories[0]?.id || "";
+      if (categoryId) {
+        addEntry({
+          date: today(),
+          categoryId,
+          duration: meta.duration,
+          project: timer.sessionMeta.projectId || "",
+          notes: "Pomodoro focus session",
+          manual: false,
+        });
+        showNotif?.("Focus session complete and logged — take a break!");
+        return;
+      }
+    }
     const msg = newPhase === "work" ? "Break's over — back to focus!" : "Focus session done — take a break!";
     showNotif?.(msg);
   });
@@ -149,7 +164,6 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
             style={{
               padding:      "8px 18px",
               borderRadius: 8,
-              border:       "none",
               cursor:       "pointer",
               fontFamily:   "inherit",
               fontSize:     12,

@@ -1,6 +1,7 @@
 {
   "name": "devtrack",
   "version": "1.0.0",
+  "type": "module",
   "description": "Personal productivity and learning tracker",
   "scripts": {
     "dev":     "vite",

@@ -31,7 +31,7 @@ export function usePomodoro(initialSettings = POMODORO_SETTINGS, onPhaseComplete
   const onPhaseCompleteRef = useRef(onPhaseComplete);
   onPhaseCompleteRef.current = onPhaseComplete;
 
-  const nextPhase = useCallback((currentPhase, count) => {
+  const nextPhase = useCallback((currentPhase, count, { skipped = false } = {}) => {
     let newPhase;
     if (currentPhase === "work") {
       const newCount = count + 1;
@@ -44,7 +44,11 @@ export function usePomodoro(initialSettings = POMODORO_SETTINGS, onPhaseComplete
     setTimeLeft(settings[newPhase]);
     setIsRunning(false);
     clearInterval(intervalRef.current);
-    onPhaseCompleteRef.current?.(newPhase);
+    onPhaseCompleteRef.current?.(newPhase, {
+      completedPhase: currentPhase,
+      duration: settings[currentPhase],
+      skipped,
+    });
   }, [settings]);
 
   useEffect(() => {
@@ -52,7 +56,7 @@ export function usePomodoro(initialSettings = POMODORO_SETTINGS, onPhaseComplete
     intervalRef.current = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
-          nextPhase(phase, sessionCount);
+          nextPhase(phase, sessionCount, { skipped: false });
           return 0;
         }
         return prev - 1;
@@ -63,7 +67,7 @@ export function usePomodoro(initialSettings = POMODORO_SETTINGS, onPhaseComplete
 
   const start  = () => setIsRunning(true);
   const pause  = () => { setIsRunning(false); clearInterval(intervalRef.current); };
-  const skip   = () => nextPhase(phase, sessionCount);
+  const skip   = () => nextPhase(phase, sessionCount, { skipped: true });
   const reset  = () => {
     clearInterval(intervalRef.current);
     setIsRunning(false);

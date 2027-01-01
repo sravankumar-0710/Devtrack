@@ -1,33 +1,67 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import {
-  CalendarRange, CheckCircle2, Circle, ChevronDown, ChevronRight,
-  Search, Rocket, BookOpen, Code2, Brain, Wrench, X, Undo2,
+  CalendarRange, CheckCircle2, Circle, ChevronDown, ChevronRight, ChevronLeft,
+  Search, BookOpen, Code2, Brain, Wrench, X, Undo2, ExternalLink, Calendar,
 } from "lucide-react";
 import { Card } from "../components/Card";
-import { PLAN_365, dateForDay, todayDayNum, joinField } from "../data/curriculum365";
+import { PLAN_365, PLAN_START_DATE, dateForDay, todayDayNum, joinField } from "../data/curriculum365";
 import { classifyDsaTopic } from "../data/dsaTopicGuide";
 
 const DIFFICULTY_COLORS = { Easy: "#6EE7B7", Medium: "#FCD34D", Hard: "#FCA5A5", Mixed: "#C4B5FD" };
 const TRACK_FIELD = { t1: "learn", t2: "practice", t3: "dsaTopic", t4: "project" };
 const groupLabel = (d) => `Volume ${d.volume} — ${d.volumeTitle}`;
+const cleanText = (s) => (typeof s === "string" ? s.replace(/`/g, "") : s);
+
+const TRACK_DEFS = [
+  { key: "t1", icon: BookOpen, label: "Learn",    color: "#93C5FD" },
+  { key: "t2", icon: Code2,    label: "Practice", color: "#6EE7B7" },
+  { key: "t3", icon: Brain,    label: "DSA",      color: "#FCD34D" },
+  { key: "t4", icon: Wrench,   label: "Project",  color: "#FB923C" },
+];
+
+function toDateInputValue(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function dayNumFromDateStr(dateStr) {
+  if (!dateStr) return null;
+  const start = new Date(PLAN_START_DATE + "T00:00:00");
+  const target = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(target.getTime())) return null;
+  const diff = Math.floor((target - start) / 86400000) + 1;
+  return Math.max(1, Math.min(365, diff));
+}
+
+const PLAN_END_DATE_STR = toDateInputValue(dateForDay(365));
 
 /**
- * AllDaysView — see every day of the 365-day plan at once, grouped by stage.
- *
- * Lets you mark ANY day done or undo it — not just today — so catching up
- * on a missed day, or backing out a mistaken tap, works from one screen.
- *
- * Props (from useMissionEngine via App.jsx sharedProps):
- *   engineState, isDayComplete, markDayComplete, markDayIncomplete
+ * AllDaysView — single-card Focus Flow-style Study Planner with a
+ * buttery-smooth rAF-eased horizontal date scroller across all 365 days.
+ * All 4 task cards fit completely with zero vertical clipping.
  */
 export function AllDaysView({
   engineState = {}, isDayComplete, markDayComplete, markDayIncomplete,
   toggleTrackComplete, isTrackComplete,
 }) {
   const todayNum = todayDayNum();
+  const clampedToday = Math.max(1, Math.min(365, todayNum));
   const completedDays = engineState.completedDays || {};
   const totalDone = Object.keys(completedDays).length;
 
+  const scrollerRef = useRef(null);
+  const colRefs = useRef(new Map());
+  const targetScrollRef = useRef(0);
+  const animRafRef = useRef(null);
+  const scrollInfoRafRef = useRef(null);
+  const hasAutoScrolled = useRef(false);
+
+  const [viewMode, setViewMode] = useState("week"); // week | volume
+  const [selectedDayNum, setSelectedDayNum] = useState(clampedToday);
+  const [visibleRange, setVisibleRange] = useState({ start: Math.max(1, clampedToday - 2), end: Math.min(365, clampedToday + 2) });
+  const [dateInput, setDateInput] = useState(() => toDateInputValue(dateForDay(clampedToday)));
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all"); // all | done | missed | upcoming
   const [openStages, setOpenStages] = useState(() => {
@@ -47,7 +81,7 @@ export function AllDaysView({
     return [...byStage.entries()];
   }, []);
 
-  const matchesQuery = (d) => {
+  const matchesQuery = useCallback((d) => {
     if (!q) return true;
     return (
       String(d.day).includes(q) ||
@@ -59,14 +93,193 @@ export function AllDaysView({
       joinField(d.dsaTopic).toLowerCase().includes(q) ||
       joinField(d.project).toLowerCase().includes(q)
     );
-  };
+  }, [q]);
 
-  const matchesFilter = (d) => {
+  const matchesFilter = useCallback((d) => {
     const done = isDayComplete ? isDayComplete(d.day) : !!completedDays[d.day];
     if (filter === "done") return done;
     if (filter === "missed") return !done && d.day < todayNum;
     if (filter === "upcoming") return d.day >= todayNum;
     return true;
+  }, [isDayComplete, completedDays, filter, todayNum]);
+
+  const filteredDays = useMemo(
+    () => PLAN_365.filter((d) => matchesQuery(d) && matchesFilter(d)),
+    [matchesQuery, matchesFilter]
+  );
+
+  // Stop any active lerp animation
+  const stopLerp = useCallback(() => {
+    if (animRafRef.current) {
+      cancelAnimationFrame(animRafRef.current);
+      animRafRef.current = null;
+    }
+  }, []);
+
+  // Measure and report the currently visible date range
+  const updateVisibleRange = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el || filteredDays.length === 0) return;
+    const viewLeft = el.scrollLeft;
+    const viewRight = viewLeft + el.clientWidth;
+    let firstDay = filteredDays[0].day;
+    let lastDay = filteredDays[filteredDays.length - 1].day;
+    let foundFirst = false;
+
+    for (const d of filteredDays) {
+      const node = colRefs.current.get(d.day);
+      if (!node) continue;
+      const left = node.offsetLeft;
+      const right = left + node.offsetWidth;
+      if (!foundFirst && right > viewLeft + 24) {
+        firstDay = d.day;
+        foundFirst = true;
+      }
+      if (left < viewRight - 24) {
+        lastDay = d.day;
+      } else {
+        break;
+      }
+    }
+    setVisibleRange((prev) => (prev.start === firstDay && prev.end === lastDay ? prev : { start: firstDay, end: lastDay }));
+  }, [filteredDays]);
+
+  // Smooth inertial lerp animator — runs at 60fps with zero scroll-snap stutter
+  const startLerp = useCallback((targetLeft) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    targetScrollRef.current = Math.max(0, Math.min(maxScroll, targetLeft));
+
+    if (animRafRef.current) return;
+    const step = () => {
+      const current = el.scrollLeft;
+      const target = targetScrollRef.current;
+      const diff = target - current;
+
+      if (Math.abs(diff) < 0.6) {
+        el.scrollLeft = target;
+        animRafRef.current = null;
+        updateVisibleRange();
+        return;
+      }
+
+      el.scrollLeft = current + diff * 0.16;
+      animRafRef.current = requestAnimationFrame(step);
+    };
+    animRafRef.current = requestAnimationFrame(step);
+  }, [updateVisibleRange]);
+
+  // Scroll using the actual DOM offset of the target column (exact pixel alignment)
+  const scrollToDay = useCallback((dayNum, smooth = true) => {
+    const el = scrollerRef.current;
+    const node = colRefs.current.get(dayNum);
+    if (!el || !node) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const desired = Math.max(0, Math.min(maxScroll, node.offsetLeft - (el.clientWidth - node.offsetWidth) / 2));
+
+    if (!smooth) {
+      stopLerp();
+      el.scrollLeft = desired;
+      targetScrollRef.current = desired;
+      updateVisibleRange();
+    } else {
+      startLerp(desired);
+    }
+  }, [stopLerp, startLerp, updateVisibleRange]);
+
+  // Center reliably on Today strictly once on initial mount in "By Date" mode
+  useEffect(() => {
+    if (viewMode !== "week" || hasAutoScrolled.current) return;
+    hasAutoScrolled.current = true;
+    const t = setTimeout(() => {
+      scrollToDay(clampedToday, false);
+    }, 30);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode]);
+
+  // Clean up animation frames on unmount
+  useEffect(() => () => {
+    stopLerp();
+    if (scrollInfoRafRef.current) cancelAnimationFrame(scrollInfoRafRef.current);
+  }, [stopLerp]);
+
+  // Native non-passive wheel + drag listeners:
+  // - Plain vertical wheel glides smoothly via rAF lerp
+  // - Shift+wheel, trackpad deltaX, and scrollbar drag cancel lerp immediately so nothing snaps back
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el || viewMode !== "week") return;
+
+    const cancelAutoScroll = () => {
+      stopLerp();
+      targetScrollRef.current = el.scrollLeft;
+    };
+
+    const onWheel = (e) => {
+      // Shift+wheel or horizontal trackpad swipe: let the browser scroll natively
+      if (e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) {
+        cancelAutoScroll();
+        return;
+      }
+      e.preventDefault();
+      // Normalize line-mode wheel deltas (Firefox) vs pixel-mode (Chrome/Edge)
+      const scale = e.deltaMode === 1 ? 32 : 1;
+      const delta = e.deltaY * scale * 1.15;
+      const base = animRafRef.current ? targetScrollRef.current : el.scrollLeft;
+      startLerp(base + delta);
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("pointerdown", cancelAutoScroll, { passive: true });
+    el.addEventListener("touchstart", cancelAutoScroll, { passive: true });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("pointerdown", cancelAutoScroll);
+      el.removeEventListener("touchstart", cancelAutoScroll);
+    };
+  }, [viewMode, filteredDays.length, startLerp, stopLerp]);
+
+  const handleScroll = useCallback(() => {
+    if (!animRafRef.current && scrollerRef.current) {
+      targetScrollRef.current = scrollerRef.current.scrollLeft;
+    }
+    if (scrollInfoRafRef.current) return;
+    scrollInfoRafRef.current = requestAnimationFrame(() => {
+      scrollInfoRafRef.current = null;
+      updateVisibleRange();
+    });
+  }, [updateVisibleRange]);
+
+  const shiftDays = (deltaDays) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const step = 222; // col width + gap
+    const base = animRafRef.current ? targetScrollRef.current : el.scrollLeft;
+    startLerp(base + deltaDays * step);
+  };
+
+  const jumpToDate = (dateStr) => {
+    setDateInput(dateStr);
+    const dayNum = dayNumFromDateStr(dateStr);
+    if (!dayNum) return;
+    setFilter("all");
+    setQuery("");
+    setSelectedDayNum(dayNum);
+    if (viewMode === "week") {
+      setTimeout(() => scrollToDay(dayNum, true), 20);
+    } else {
+      const target = PLAN_365[dayNum - 1];
+      if (target) setOpenStages((prev) => new Set(prev).add(groupLabel(target)));
+      requestAnimationFrame(() => {
+        document.getElementById(`day-${dayNum}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+  };
+
+  const jumpToToday = () => {
+    jumpToDate(toDateInputValue(dateForDay(clampedToday)));
   };
 
   const toggleStage = (stage) => {
@@ -77,57 +290,99 @@ export function AllDaysView({
     });
   };
 
-  const jumpToToday = () => {
-    const day = PLAN_365[Math.min(Math.max(todayNum - 1, 0), PLAN_365.length - 1)];
-    if (!day) return;
-    setOpenStages((prev) => new Set(prev).add(groupLabel(day)));
-    setFilter("all");
-    setQuery("");
-    requestAnimationFrame(() => {
-      document.getElementById(`day-${day.day}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
-  };
+  const rangeLabel = useMemo(() => {
+    const first = dateForDay(visibleRange.start).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const last = dateForDay(visibleRange.end).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    return `${first} – ${last}`;
+  }, [visibleRange]);
+
+  const selectedPlan = PLAN_365.find((d) => d.day === selectedDayNum) || PLAN_365[clampedToday - 1];
 
   return (
-    <div style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 60px" }}>
-      {/* ── HERO ─────────────────────────────────────────────────── */}
-      <Card style={{
-        marginBottom: 20, position: "relative", overflow: "hidden",
-        background: "linear-gradient(135deg, rgba(110,231,183,0.08), rgba(196,181,253,0.05))",
-        border: "1px solid rgba(255,255,255,0.08)",
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, color: "#94A3B8", fontSize: 12, fontWeight: 600 }}>
-          <CalendarRange size={14} color="#6EE7B7" />
-          <span>All 365 days, one screen</span>
-        </div>
-        <h1 style={{ fontSize: 24, fontWeight: 800, color: "#fff", margin: "0 0 6px" }}>
-          Full Plan Overview
-        </h1>
-        <div style={{ fontSize: 13, color: "#94A3B8", marginBottom: 16 }}>
-          {totalDone} of 365 days marked complete · today is Day {Math.max(1, Math.min(365, todayNum))}.
-          Tap any day to mark it done, or undo a day you completed by mistake — order doesn't matter.
+    <div className="planner-shell-page">
+      {/* ── SINGLE FOCUS FLOW-STYLE STUDY PLANNER CARD ────────────────────── */}
+      <Card style={{ padding: "22px 24px" }}>
+        {/* Header row */}
+        <div className="planner-header" style={{ marginBottom: 16 }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
+              <CalendarRange size={16} color="#6EE7B7" />
+              <h1 style={{ fontSize: 18, fontWeight: 700, color: "#fff", margin: 0 }}>
+                Study Planner
+              </h1>
+            </div>
+            <div style={{ fontSize: 12, color: "#64748B" }}>
+              {totalDone} of 365 days complete · scroll smoothly to move through dates or pick any date
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div className="planner-segment">
+              <button
+                onClick={() => setViewMode("week")}
+                className={`planner-segment-btn ${viewMode === "week" ? "planner-segment-btn-active" : ""}`}
+              >
+                By Date
+              </button>
+              <button
+                onClick={() => setViewMode("volume")}
+                className={`planner-segment-btn ${viewMode === "volume" ? "planner-segment-btn-active" : ""}`}
+              >
+                By Volume
+              </button>
+            </div>
+
+            <label className="planner-date-picker" title="Jump to a specific date">
+              <Calendar size={12} color="#94A3B8" style={{ flexShrink: 0 }} />
+              <input
+                type="date"
+                value={dateInput}
+                min={PLAN_START_DATE}
+                max={PLAN_END_DATE_STR}
+                onChange={(e) => jumpToDate(e.target.value)}
+              />
+            </label>
+
+            {viewMode === "week" && (
+              <div className="planner-week-nav">
+                <button onClick={() => shiftDays(-4)} className="planner-icon-btn" title="Scroll back">
+                  <ChevronLeft size={14} />
+                </button>
+                <span style={{ fontSize: 11, fontWeight: 700, color: "#E2E8F0", minWidth: 112, textAlign: "center", whiteSpace: "nowrap" }}>
+                  {rangeLabel}
+                </span>
+                <button onClick={() => shiftDays(4)} className="planner-icon-btn" title="Scroll forward">
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            )}
+
+            <button onClick={jumpToToday} style={pillBtn("#6EE7B7")}>
+              Today
+            </button>
+          </div>
         </div>
 
-        {/* Search + filter + jump-to-today */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+        {/* Search + Filter Row */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 16 }}>
           <div style={{
-            display: "flex", alignItems: "center", gap: 8, flex: "1 1 220px",
+            display: "flex", alignItems: "center", gap: 8, flex: "1 1 200px",
             background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
-            borderRadius: 8, padding: "8px 12px",
+            borderRadius: 8, padding: "6px 11px",
           }}>
-            <Search size={14} color="#64748B" />
+            <Search size={12} color="#64748B" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search a day, stage, or task…"
-              style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#E2E8F0", fontSize: 13, fontFamily: "inherit" }}
+              placeholder="Filter tasks, days, or topics..."
+              style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#E2E8F0", fontSize: 12, fontFamily: "inherit", padding: 0 }}
             />
             {query && (
-              <button onClick={() => setQuery("")} style={ghostBtn}><X size={13} /></button>
+              <button onClick={() => setQuery("")} style={ghostBtn}><X size={12} /></button>
             )}
           </div>
 
-          <div style={{ display: "flex", gap: 6 }}>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {[
               { id: "all", label: "All" },
               { id: "done", label: "Done" },
@@ -139,78 +394,339 @@ export function AllDaysView({
               </button>
             ))}
           </div>
-
-          <button onClick={jumpToToday} style={pillBtn("#6EE7B7")}>
-            <Rocket size={13} /> Jump to today
-          </button>
         </div>
+
+        {/* ── BY DATE: SMOOTH HORIZONTAL SCROLLER WITH NO CLIPPED TASKS ───── */}
+        {viewMode === "week" && (
+          filteredDays.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "48px 16px", color: "#64748B", fontSize: 13 }}>
+              No days match this search or filter.
+            </div>
+          ) : (
+            <div
+              ref={scrollerRef}
+              onScroll={handleScroll}
+              className="planner-hscroll"
+            >
+              {filteredDays.map((d) => {
+                const date = dateForDay(d.day);
+                const weekday = date.toLocaleDateString(undefined, { weekday: "short" }).toUpperCase();
+                const dateNum = date.getDate();
+                const monthShort = date.toLocaleDateString(undefined, { month: "short" }).toUpperCase();
+                const isToday = d.day === todayNum;
+                const isSelected = selectedDayNum === d.day;
+                const done = isDayComplete ? isDayComplete(d.day) : !!completedDays[d.day];
+                const tasksDone = TRACK_DEFS.filter((t) => isTrackComplete?.(d.day, t.key)).length;
+
+                return (
+                  <div
+                    key={d.day}
+                    ref={(node) => {
+                      if (node) colRefs.current.set(d.day, node);
+                      else colRefs.current.delete(d.day);
+                    }}
+                    className={`planner-col ${isToday ? "planner-col-today" : ""} ${isSelected ? "planner-col-selected" : ""}`}
+                  >
+                    {/* Column Header */}
+                    <div
+                      onClick={() => {
+                        setSelectedDayNum(d.day);
+                        setDateInput(toDateInputValue(date));
+                      }}
+                      className="planner-day-head"
+                    >
+                      <div>
+                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: isToday ? "#6EE7B7" : "#64748B" }}>
+                          {weekday} · {monthShort}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 2 }}>
+                          <span style={{ fontSize: 22, fontWeight: 700, color: isToday ? "#6EE7B7" : "#fff", lineHeight: 1 }}>
+                            {dateNum}
+                          </span>
+                          <span style={{ fontSize: 10, fontWeight: 700, color: "#64748B" }}>D{d.day}</span>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          done ? markDayIncomplete?.(d.day) : markDayComplete?.(d.day);
+                        }}
+                        title={done ? "Undo — mark day incomplete" : "Mark day complete"}
+                        style={{ background: "none", border: "none", cursor: "pointer", padding: 2, display: "flex" }}
+                      >
+                        {done
+                          ? <CheckCircle2 size={18} color="#6EE7B7" />
+                          : <Circle size={18} color="#475569" />}
+                      </button>
+                    </div>
+
+                    {/* Focus + status */}
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 6 }}>
+                      {isToday && (
+                        <span style={{ fontSize: 8, fontWeight: 700, color: "#6EE7B7", background: "rgba(110,231,183,0.12)", padding: "2px 5px", borderRadius: 4 }}>
+                          TODAY
+                        </span>
+                      )}
+                      {d.dayType === "sunday" && (
+                        <span style={{ fontSize: 8, fontWeight: 700, color: "#C4B5FD", background: "rgba(196,181,253,0.12)", padding: "2px 5px", borderRadius: 4 }}>
+                          DEEP WORK
+                        </span>
+                      )}
+                      <span style={{ fontSize: 9, fontWeight: 700, color: tasksDone === 4 ? "#6EE7B7" : "#64748B", marginLeft: "auto" }}>
+                        {tasksDone}/4
+                      </span>
+                    </div>
+
+                    <div
+                      onClick={() => {
+                        setSelectedDayNum(d.day);
+                        setDateInput(toDateInputValue(date));
+                      }}
+                      title={d.focus}
+                      style={{
+                        fontSize: 11.5, fontWeight: 600,
+                        color: done ? "#64748B" : "#E2E8F0",
+                        textDecoration: done ? "line-through" : "none",
+                        lineHeight: 1.35, marginBottom: 10, cursor: "pointer",
+                        display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden",
+                        minHeight: 32,
+                      }}
+                    >
+                      {cleanText(d.focus)}
+                    </div>
+
+                    {/* Stacked Track Cards — ALL 4 always visible with zero clipping */}
+                    <div className="planner-col-tasks">
+                      {TRACK_DEFS.map((t) => {
+                        const Icon = t.icon;
+                        const tDone = isTrackComplete ? isTrackComplete(d.day, t.key) : false;
+                        const text = cleanText(joinField(d[TRACK_FIELD[t.key]]));
+                        if (!text) return null;
+                        return (
+                          <div
+                            key={t.key}
+                            onClick={() => toggleTrackComplete?.(d.day, t.key)}
+                            title={text}
+                            className="planner-card-task"
+                            style={{
+                              borderColor: tDone ? "rgba(110,231,183,0.28)" : "rgba(255,255,255,0.07)",
+                              background: tDone ? "rgba(110,231,183,0.07)" : "rgba(255,255,255,0.03)",
+                            }}
+                          >
+                            <div style={{ display: "flex", alignItems: "flex-start", gap: 7 }}>
+                              <div style={{ marginTop: 1, flexShrink: 0 }}>
+                                {tDone
+                                  ? <CheckCircle2 size={13} color="#6EE7B7" />
+                                  : <Circle size={13} color="#475569" />}
+                              </div>
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{
+                                  fontSize: 11, color: tDone ? "#64748B" : "#E2E8F0",
+                                  textDecoration: tDone ? "line-through" : "none",
+                                  lineHeight: 1.35, marginBottom: 6,
+                                  display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden",
+                                }}>
+                                  {text}
+                                </div>
+                                <span style={{
+                                  display: "inline-flex", alignItems: "center", gap: 3,
+                                  fontSize: 8.5, fontWeight: 700, color: t.color,
+                                  letterSpacing: "0.04em",
+                                }}>
+                                  <Icon size={9} /> {t.label.toUpperCase()}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        )}
+
+        {/* ── BY VOLUME: COLLAPSIBLE FULL LIST ────────────────────────────── */}
+        {viewMode === "volume" && (
+          <div style={{ maxHeight: 560, overflowY: "auto", paddingRight: 4 }}>
+            {stages.map(([stage, days]) => {
+              const visibleDays = days.filter((d) => matchesQuery(d) && matchesFilter(d));
+              if (visibleDays.length === 0) return null;
+
+              const stageDone = days.filter((d) => (isDayComplete ? isDayComplete(d.day) : !!completedDays[d.day])).length;
+              const open = openStages.has(stage);
+
+              return (
+                <div
+                  key={stage}
+                  style={{
+                    marginBottom: 10, borderRadius: 10, overflow: "hidden",
+                    border: "1px solid rgba(255,255,255,0.07)", background: "rgba(255,255,255,0.02)",
+                  }}
+                >
+                  <button
+                    onClick={() => toggleStage(stage)}
+                    style={{
+                      width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
+                      gap: 12, padding: "14px 16px", background: "none", border: "none", cursor: "pointer",
+                      fontFamily: "inherit", textAlign: "left",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                      {open ? <ChevronDown size={15} color="#64748B" /> : <ChevronRight size={15} color="#64748B" />}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {stage}
+                        </div>
+                        <div style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>
+                          Days {days[0].day}–{days[days.length - 1].day} · {stageDone}/{days.length} complete
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ width: 90, flexShrink: 0 }}>
+                      <ProgressBar pct={days.length ? Math.round((stageDone / days.length) * 100) : 0} color="#6EE7B7" />
+                    </div>
+                  </button>
+
+                  {open && (
+                    <div className="planner-detail-expand" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                      {visibleDays.map((d) => (
+                        <DayRow
+                          key={d.day}
+                          plan={d}
+                          isToday={d.day === todayNum}
+                          done={isDayComplete ? isDayComplete(d.day) : !!completedDays[d.day]}
+                          onMarkDone={() => markDayComplete?.(d.day)}
+                          onUndo={() => markDayIncomplete?.(d.day)}
+                          isTrackComplete={isTrackComplete}
+                          onToggleTrack={(trackKey) => toggleTrackComplete?.(d.day, trackKey)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
 
-      {/* ── STAGES ───────────────────────────────────────────────── */}
-      {stages.map(([stage, days]) => {
-        const visibleDays = days.filter((d) => matchesQuery(d) && matchesFilter(d));
-        if (visibleDays.length === 0) return null;
-
-        const stageDone = days.filter((d) => (isDayComplete ? isDayComplete(d.day) : !!completedDays[d.day])).length;
-        const open = openStages.has(stage);
-
-        return (
-          <Card key={stage} style={{ marginBottom: 12, padding: 0, overflow: "hidden" }}>
-            <button
-              onClick={() => toggleStage(stage)}
-              style={{
-                width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
-                gap: 12, padding: "16px 18px", background: "none", border: "none", cursor: "pointer",
-                fontFamily: "inherit", textAlign: "left",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                {open ? <ChevronDown size={16} color="#64748B" /> : <ChevronRight size={16} color="#64748B" />}
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {stage}
-                  </div>
-                  <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>
-                    Days {days[0].day}–{days[days.length - 1].day} · {stageDone}/{days.length} complete
-                  </div>
-                </div>
-              </div>
-              <div style={{ width: 90, flexShrink: 0 }}>
-                <ProgressBar pct={days.length ? Math.round((stageDone / days.length) * 100) : 0} color="#6EE7B7" />
-              </div>
-            </button>
-
-            {open && (
-              <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-                {visibleDays.map((d) => (
-                  <DayRow
-                    key={d.day}
-                    plan={d}
-                    isToday={d.day === todayNum}
-                    done={isDayComplete ? isDayComplete(d.day) : !!completedDays[d.day]}
-                    onMarkDone={() => markDayComplete?.(d.day)}
-                    onUndo={() => markDayIncomplete?.(d.day)}
-                    isTrackComplete={isTrackComplete}
-                    onToggleTrack={(trackKey) => toggleTrackComplete?.(d.day, trackKey)}
-                  />
-                ))}
-              </div>
-            )}
-          </Card>
-        );
-      })}
+      {/* ── SELECTED DAY DETAILS PANEL (BELOW CARD) ───────────────────────── */}
+      {viewMode === "week" && selectedPlan && (
+        <div className="planner-detail-expand">
+          <DayDetailPanel
+            plan={selectedPlan}
+            done={isDayComplete ? isDayComplete(selectedPlan.day) : !!completedDays[selectedPlan.day]}
+            onMarkDone={() => markDayComplete?.(selectedPlan.day)}
+            onUndo={() => markDayIncomplete?.(selectedPlan.day)}
+            isTrackComplete={isTrackComplete}
+            onToggleTrack={(trackKey) => toggleTrackComplete?.(selectedPlan.day, trackKey)}
+          />
+        </div>
+      )}
     </div>
   );
 }
 
-// ─── sub-components ─────────────────────────────────────────────────────
+// ─── SUB-COMPONENTS ─────────────────────────────────────────────────────────
 
-const TRACK_DEFS = [
-  { key: "t1", icon: <BookOpen size={12} color="#93C5FD" />, label: "Learn",    color: "#93C5FD" },
-  { key: "t2", icon: <Code2    size={12} color="#6EE7B7" />, label: "Practice", color: "#6EE7B7" },
-  { key: "t3", icon: <Brain    size={12} color="#FCD34D" />, label: "DSA",      color: "#FCD34D" },
-  { key: "t4", icon: <Wrench   size={12} color="#FB923C" />, label: "Project",  color: "#FB923C" },
-];
+function DayDetailPanel({ plan, done, onMarkDone, onUndo, isTrackComplete, onToggleTrack }) {
+  const date = dateForDay(plan.day);
+  const dateLabel = date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", year: "numeric" });
+  const dsaResolved = (plan.dsaTopic || []).map(classifyDsaTopic).filter(Boolean);
+
+  return (
+    <Card style={{ marginTop: 18, padding: "20px 24px" }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#64748B", marginBottom: 4 }}>
+            DAY {plan.day} · {dateLabel.toUpperCase()} · {groupLabel(plan)}
+          </div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: "#fff" }}>{cleanText(plan.focus)}</div>
+          <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>
+            Week {plan.week} — {cleanText(plan.weekTitle)}
+            {plan.dsaTarget != null ? ` · DSA ${plan.dsaRunningTotal}/${plan.dsaYearTotal}` : ""}
+          </div>
+        </div>
+
+        <button onClick={done ? onUndo : onMarkDone} style={pillBtn(done ? "#FB923C" : "#6EE7B7")}>
+          {done ? <><Undo2 size={12} /> Undo day</> : <><CheckCircle2 size={12} /> Mark day complete</>}
+        </button>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 10, marginBottom: 12 }}>
+        {TRACK_DEFS.map((t) => {
+          const Icon = t.icon;
+          return (
+            <TrackLine
+              key={t.key}
+              icon={<Icon size={12} color={t.color} />}
+              label={t.label}
+              text={cleanText(joinField(plan[TRACK_FIELD[t.key]]))}
+              done={isTrackComplete ? isTrackComplete(plan.day, t.key) : false}
+              onToggle={() => onToggleTrack?.(t.key)}
+            />
+          );
+        })}
+      </div>
+
+      {(joinField(plan.certification) || joinField(plan.revision)) && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 14, fontSize: 12, color: "#94A3B8", marginBottom: 8 }}>
+          {joinField(plan.certification) && <span><b style={{ color: "#C4B5FD" }}>Certification:</b> {cleanText(joinField(plan.certification))}</span>}
+          {joinField(plan.revision) && <span><b style={{ color: "#64748B" }}>Revision:</b> {cleanText(joinField(plan.revision))}</span>}
+        </div>
+      )}
+
+      {plan.checkpoint?.length > 0 && (
+        <div style={{ fontSize: 12, color: "#94A3B8", marginBottom: 8 }}>
+          <b style={{ color: "#64748B" }}>Checkpoint:</b> {cleanText(joinField(plan.checkpoint))}
+        </div>
+      )}
+
+      {dsaResolved.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 12, marginBottom: 8 }}>
+          {dsaResolved.map((r, i) => (
+            <span key={i} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{
+                fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4,
+                color: DIFFICULTY_COLORS[r.difficulty] || "#94A3B8",
+                background: `${DIFFICULTY_COLORS[r.difficulty] || "#94A3B8"}1A`,
+              }}>
+                {r.difficulty}
+              </span>
+              <span style={{ color: "#94A3B8" }}>{r.topic}</span>
+              {r.leetcodeUrl && (
+                <a href={r.leetcodeUrl} target="_blank" rel="noreferrer" style={{ color: "#FCD34D", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 2 }}>
+                  LeetCode <ExternalLink size={10} />
+                </a>
+              )}
+              {r.hackerrankUrl && (
+                <a href={r.hackerrankUrl} target="_blank" rel="noreferrer" style={{ color: "#6EE7B7", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 2 }}>
+                  HackerRank <ExternalLink size={10} />
+                </a>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {plan.weeklyMiniProject?.length > 0 && (
+        <div style={{ fontSize: 12, color: "#6EE7B7", marginBottom: 6 }}>
+          <b>Weekly Mini Project:</b> {cleanText(joinField(plan.weeklyMiniProject))}
+        </div>
+      )}
+
+      {plan.weeklyAssessment?.length > 0 && (
+        <div style={{ fontSize: 12, color: "#C4B5FD" }}>
+          <b>Weekly Assessment:</b> {cleanText(joinField(plan.weeklyAssessment))}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 function DayRow({ plan, isToday, done, onMarkDone, onUndo, isTrackComplete, onToggleTrack }) {
   const [expanded, setExpanded] = useState(false);
@@ -222,7 +738,7 @@ function DayRow({ plan, isToday, done, onMarkDone, onUndo, isTrackComplete, onTo
     <div
       id={`day-${plan.day}`}
       style={{
-        padding: "12px 18px", borderBottom: "1px solid rgba(255,255,255,0.04)",
+        padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.04)",
         background: isToday ? "rgba(252,211,77,0.05)" : "none",
       }}
     >
@@ -232,15 +748,12 @@ function DayRow({ plan, isToday, done, onMarkDone, onUndo, isTrackComplete, onTo
           title={done ? "Undo — mark this day incomplete" : "Mark this day complete"}
           style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", flexShrink: 0 }}
         >
-          {done ? <CheckCircle2 size={19} color="#6EE7B7" /> : <Circle size={19} color="#475569" />}
+          {done ? <CheckCircle2 size={18} color="#6EE7B7" /> : <Circle size={18} color="#475569" />}
         </button>
 
-        <div
-          onClick={() => setExpanded((v) => !v)}
-          style={{ flex: 1, minWidth: 0, cursor: "pointer" }}
-        >
+        <div onClick={() => setExpanded((v) => !v)} style={{ flex: 1, minWidth: 0, cursor: "pointer" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: isToday ? "#FCD34D" : "#94A3B8" }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: isToday ? "#FCD34D" : "#94A3B8" }}>
               Day {plan.day}
             </span>
             <span style={{ fontSize: 11, color: "#475569" }}>{dateLabel}</span>
@@ -249,34 +762,15 @@ function DayRow({ plan, isToday, done, onMarkDone, onUndo, isTrackComplete, onTo
                 TODAY
               </span>
             )}
-            {plan.dayType === "sunday" && (
-              <span style={{ fontSize: 9, fontWeight: 700, color: "#C4B5FD", background: "rgba(196,181,253,0.1)", padding: "2px 6px", borderRadius: 4 }}>
-                DEEP WORK
-              </span>
-            )}
-            <span style={{
-              fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4,
-              color: tasksDone === 4 ? "#6EE7B7" : "#64748B",
-              background: tasksDone === 4 ? "rgba(110,231,183,0.1)" : "rgba(255,255,255,0.04)",
-            }}>
+            <span style={{ fontSize: 9, fontWeight: 700, color: tasksDone === 4 ? "#6EE7B7" : "#64748B" }}>
               {tasksDone}/4 tasks
             </span>
-            {plan.dsaTarget != null && (
-              <span style={{ fontSize: 9, fontWeight: 700, color: "#FCD34D", background: "rgba(252,211,77,0.1)", padding: "2px 6px", borderRadius: 4 }}>
-                DSA {plan.dsaRunningTotal}/{plan.dsaYearTotal}
-              </span>
-            )}
-          </div>
-          <div style={{ fontSize: 10, color: "#475569", marginTop: 2 }}>
-            Week {plan.week} — {plan.weekTitle}
           </div>
           <div style={{
-            fontSize: 13, color: done ? "#64748B" : "#E2E8F0", marginTop: 3,
+            fontSize: 12.5, color: done ? "#64748B" : "#E2E8F0", marginTop: 3,
             textDecoration: done ? "line-through" : "none",
-            whiteSpace: expanded ? "normal" : "nowrap", overflow: expanded ? "visible" : "hidden",
-            textOverflow: expanded ? "clip" : "ellipsis",
           }}>
-            {plan.focus}
+            {cleanText(plan.focus)}
           </div>
         </div>
 
@@ -286,73 +780,22 @@ function DayRow({ plan, isToday, done, onMarkDone, onUndo, isTrackComplete, onTo
       </div>
 
       {expanded && (
-        <div style={{ marginTop: 10, marginLeft: 31 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8, marginBottom: 8 }}>
-            {TRACK_DEFS.map((t) => (
-              <TrackLine
-                key={t.key}
-                icon={t.icon}
-                label={t.label}
-                text={joinField(plan[TRACK_FIELD[t.key]])}
-                done={isTrackComplete ? isTrackComplete(plan.day, t.key) : false}
-                onToggle={() => onToggleTrack?.(t.key)}
-              />
-            ))}
+        <div className="planner-detail-expand" style={{ marginTop: 10, marginLeft: 30 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
+            {TRACK_DEFS.map((t) => {
+              const Icon = t.icon;
+              return (
+                <TrackLine
+                  key={t.key}
+                  icon={<Icon size={12} color={t.color} />}
+                  label={t.label}
+                  text={cleanText(joinField(plan[TRACK_FIELD[t.key]]))}
+                  done={isTrackComplete ? isTrackComplete(plan.day, t.key) : false}
+                  onToggle={() => onToggleTrack?.(t.key)}
+                />
+              );
+            })}
           </div>
-
-          {(joinField(plan.certification) || joinField(plan.revision)) && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 11, color: "#94A3B8", marginBottom: 8 }}>
-              {joinField(plan.certification) && <span><b style={{ color: "#C4B5FD" }}>Certification:</b> {joinField(plan.certification)}</span>}
-              {joinField(plan.revision) && <span><b style={{ color: "#64748B" }}>Revision:</b> {joinField(plan.revision)}</span>}
-            </div>
-          )}
-
-          {plan.checkpoint?.length > 0 && (
-            <div style={{ fontSize: 11, color: "#94A3B8", marginBottom: 8 }}>
-              <b style={{ color: "#64748B" }}>Checkpoint:</b> {joinField(plan.checkpoint)}
-            </div>
-          )}
-
-          {(() => {
-            const dsaResolved = (plan.dsaTopic || []).map(classifyDsaTopic).filter(Boolean);
-            if (!dsaResolved.length) return null;
-            return (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 11, marginBottom: 8 }}>
-                {dsaResolved.map((r, i) => (
-                  <span key={i} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span style={{
-                      fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: 4,
-                      color: DIFFICULTY_COLORS[r.difficulty] || "#94A3B8",
-                      background: `${DIFFICULTY_COLORS[r.difficulty] || "#94A3B8"}1A`,
-                    }}>
-                      {r.difficulty}
-                    </span>
-                    <span style={{ color: "#94A3B8" }}>{r.topic}</span>
-                    {r.leetcodeUrl && <a href={r.leetcodeUrl} target="_blank" rel="noreferrer" style={{ color: "#FCD34D", textDecoration: "none" }}>LeetCode ↗</a>}
-                    {r.hackerrankUrl && <a href={r.hackerrankUrl} target="_blank" rel="noreferrer" style={{ color: "#6EE7B7", textDecoration: "none" }}>HackerRank ↗</a>}
-                  </span>
-                ))}
-              </div>
-            );
-          })()}
-
-          {plan.weeklyMiniProject?.length > 0 && (
-            <div style={{ fontSize: 11, color: "#6EE7B7", marginBottom: 8 }}>
-              <b>Weekly Mini Project:</b> {joinField(plan.weeklyMiniProject)}
-            </div>
-          )}
-
-          {plan.weeklyAssessment?.length > 0 && (
-            <div style={{ fontSize: 11, color: "#C4B5FD", marginBottom: 8 }}>
-              <b>Weekly Assessment:</b> {joinField(plan.weeklyAssessment)}
-            </div>
-          )}
-
-          {done && (
-            <button onClick={onUndo} style={{ ...pillBtn("#FB923C"), justifySelf: "start", marginTop: 4 }}>
-              <Undo2 size={12} /> Undo whole-day completion
-            </button>
-          )}
         </div>
       )}
     </div>
@@ -363,11 +806,10 @@ function TrackLine({ icon, label, text, done, onToggle }) {
   return (
     <div
       onClick={onToggle}
-      title={done ? "Mark this task incomplete" : "Mark this task complete"}
       style={{
-        display: "flex", gap: 7, alignItems: "flex-start", cursor: "pointer",
-        padding: "6px 8px", borderRadius: 8,
-        background: done ? "rgba(110,231,183,0.06)" : "rgba(255,255,255,0.015)",
+        display: "flex", gap: 8, alignItems: "flex-start", cursor: "pointer",
+        padding: "10px 12px", borderRadius: 8,
+        background: done ? "rgba(110,231,183,0.06)" : "rgba(255,255,255,0.02)",
         border: done ? "1px solid rgba(110,231,183,0.2)" : "1px solid rgba(255,255,255,0.05)",
       }}
     >
@@ -383,7 +825,7 @@ function TrackLine({ icon, label, text, done, onToggle }) {
           <span style={{ fontSize: 9, fontWeight: 700, color: "#64748B", letterSpacing: "0.05em" }}>{label.toUpperCase()}</span>
         </div>
         <div style={{
-          fontSize: 12, color: done ? "#64748B" : "#CBD5E1", marginTop: 3,
+          fontSize: 12, color: done ? "#64748B" : "#CBD5E1", marginTop: 4, lineHeight: 1.45,
           textDecoration: done ? "line-through" : "none",
         }}>
           {text}
@@ -396,14 +838,14 @@ function TrackLine({ icon, label, text, done, onToggle }) {
 function ProgressBar({ pct, color }) {
   return (
     <div style={{ height: 6, borderRadius: 6, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
-      <div style={{ width: `${pct}%`, height: "100%", background: color, borderRadius: 6, transition: "width 0.4s ease" }} />
+      <div style={{ width: `${pct}%`, height: "100%", background: color, borderRadius: 6, transition: "width 0.45s cubic-bezier(0.22, 1, 0.36, 1)" }} />
     </div>
   );
 }
 
 const pillBtn = (color) => ({
   display: "flex", alignItems: "center", gap: 6, background: `${color}1A`, border: `1px solid ${color}55`,
-  color, borderRadius: 8, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
+  color, borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
   whiteSpace: "nowrap",
 });
 
@@ -411,7 +853,7 @@ const filterPill = (active) => ({
   background: active ? "rgba(110,231,183,0.14)" : "rgba(255,255,255,0.03)",
   border: active ? "1px solid rgba(110,231,183,0.4)" : "1px solid rgba(255,255,255,0.08)",
   color: active ? "#6EE7B7" : "#94A3B8",
-  borderRadius: 8, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
+  borderRadius: 8, padding: "5px 11px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
 });
 
 const ghostBtn = {

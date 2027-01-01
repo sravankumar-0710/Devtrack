@@ -1,30 +1,21 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Flame, Compass, CheckCircle2, Circle, Sparkles, Sunrise, Sun, Moon,
-  Trophy, Target, BookOpen, Code2, Award, ChevronRight, Plus, X, Quote,
+  Trophy, BookOpen, Code2, Award, Quote, Plus,
   Brain, Hammer, RotateCcw, ClipboardCheck, Github, Gauge, Gift,
 } from "lucide-react";
 import { Card } from "../components/Card";
-import { QUOTES, CAREER_LEVELS } from "../data/consistencyConstants";
-import { today, fmtDuration } from "../utils/helpers";
+import { QUOTES } from "../data/consistencyConstants";
+import { fmtDuration } from "../utils/helpers";
 import { ReadinessPanel } from "../components/ReadinessPanel";
 
 /**
- * DailyMissionView — a single, highly interactive "command center" page.
- * Pulls together today's tasks, the mission statement, streak, weekly
- * target progress, current course/project, next certification and next
- * milestone into one motivational, game-like screen.
- *
- * Props mirror what Dashboard already receives so it can be wired in
- * without any new data plumbing:
- *   dailyTasks, addItem, updateItem, deleteItem   (from useConsistencyData)
- *   mission, saveMission                          (from useConsistencyData)
- *   roadmapItems, certifications, lifeGoals        (from useConsistencyData)
- *   projects, entries                              (from useFirebaseData)
- *   streak, weekSeconds, goals                     (from App)
+ * DailyMissionView — curriculum-driven mission command center.
+ * Pulls together the mission statement, streak, weekly target progress,
+ * generated curriculum topics, spaced-repetition revision queue,
+ * current course/project, next certification, and next milestone.
  */
 export function DailyMissionView({
-  dailyTasks = [], addItem, updateItem, deleteItem,
   mission, saveMission,
   roadmapItems = [], certifications = [], lifeGoals = [],
   projects = [], entries = [],
@@ -34,24 +25,19 @@ export function DailyMissionView({
   readiness = null, progress = null,
   markComplete, markIncomplete, isTopicComplete, addDSA, addGithubCommits,
 }) {
-  const todayStr = today();
-  const todayTasks = useMemo(
-    () => dailyTasks.filter((t) => t.date === todayStr),
-    [dailyTasks, todayStr]
-  );
-  const doneCount = todayTasks.filter((t) => t.status === "Completed").length;
-  const pct = todayTasks.length ? Math.round((doneCount / todayTasks.length) * 100) : 0;
+  const doneCount = todayTopics.filter((t) => (isTopicComplete ? isTopicComplete(t.id) : false)).length;
+  const pct = todayTopics.length ? Math.round((doneCount / todayTopics.length) * 100) : 0;
 
   const [celebrate, setCelebrate] = useState(false);
   const prevPct = useRef(pct);
   useEffect(() => {
-    if (pct === 100 && todayTasks.length > 0 && prevPct.current < 100) {
+    if (pct === 100 && todayTopics.length > 0 && prevPct.current < 100) {
       setCelebrate(true);
       const t = setTimeout(() => setCelebrate(false), 2600);
       return () => clearTimeout(t);
     }
     prevPct.current = pct;
-  }, [pct, todayTasks.length]);
+  }, [pct, todayTopics.length]);
 
   const [quoteIdx, setQuoteIdx] = useState(() => Math.floor(Math.random() * QUOTES.length));
   const quote = mission?.quote || QUOTES[quoteIdx];
@@ -73,22 +59,6 @@ export function DailyMissionView({
 
   const roadmapDone = roadmapItems.filter((r) => r.status === "Completed").length;
   const roadmapPct = roadmapItems.length ? Math.round((roadmapDone / roadmapItems.length) * 100) : 0;
-
-  const [newTask, setNewTask] = useState("");
-  const submitTask = () => {
-    const v = newTask.trim();
-    if (!v) return;
-    addItem?.("dailyTasks", {
-      task: v, date: todayStr, timeSlot: currentBlock().slot,
-      priority: "Medium", status: "Not Started",
-    });
-    setNewTask("");
-  };
-
-  const toggleTask = (t) => {
-    const next = t.status === "Completed" ? "Not Started" : "Completed";
-    updateItem?.("dailyTasks", t.id, { status: next });
-  };
 
   const [editingMission, setEditingMission] = useState(false);
   const [missionDraft, setMissionDraft] = useState(mission?.statement || "");
@@ -142,9 +112,9 @@ export function DailyMissionView({
           </button>
         </div>
 
-        {/* Today's ring + streak + weekly target */}
+        {/* Today's curriculum ring + streak + weekly target */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 28, alignItems: "center" }}>
-          <RingStat value={pct} label="TODAY'S MISSION" sub={`${doneCount}/${todayTasks.length} done`} color="#6EE7B7" />
+          <RingStat value={pct} label="TODAY'S TOPICS" sub={`${doneCount}/${todayTopics.length} done`} color="#6EE7B7" />
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{
               width: 46, height: 46, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
@@ -160,51 +130,6 @@ export function DailyMissionView({
           <RingStat value={weeklyPct} label="WEEKLY TARGET" sub={`${fmtDuration(weekSeconds)} / ${fmtDuration(weeklyTarget)}`} color="#C4B5FD" />
           <RingStat value={roadmapPct} label="ROADMAP" sub={`${roadmapDone}/${roadmapItems.length} stages`} color="#FCD34D" />
         </div>
-      </Card>
-
-      {/* ── TODAY'S MISSION CHECKLIST ─────────────────────────────── */}
-      <Card style={{ marginBottom: 20 }}>
-        <SectionHead icon={<Target size={15} color="#6EE7B7" />} title="TODAY'S MISSION" right={`${pct}%`} />
-        <ProgressBar pct={pct} color="#6EE7B7" />
-
-        <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 6 }}>
-          {todayTasks.length === 0 && (
-            <div style={{ fontSize: 12, color: "#475569", padding: "10px 2px" }}>
-              No tasks queued for today yet — add your first move below.
-            </div>
-          )}
-          {todayTasks.map((t) => (
-            <TaskRow key={t.id} task={t} onToggle={() => toggleTask(t)} onDelete={() => deleteItem?.("dailyTasks", t.id)} />
-          ))}
-        </div>
-
-        <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <input
-            value={newTask}
-            onChange={(e) => setNewTask(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submitTask()}
-            placeholder={`Add a task for ${currentBlock().slot.split(" ")[0]}…`}
-            style={{
-              flex: 1, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
-              borderRadius: 8, padding: "9px 12px", fontSize: 13, color: "#E2E8F0", fontFamily: "inherit",
-            }}
-          />
-          <button onClick={submitTask} style={pillBtn("#6EE7B7")}>
-            <Plus size={13} /> Add
-          </button>
-        </div>
-
-        {pct === 100 && todayTasks.length > 0 && (
-          <div style={{
-            marginTop: 16, padding: "12px 14px", borderRadius: 10, display: "flex", alignItems: "center", gap: 10,
-            background: "rgba(110,231,183,0.08)", border: "1px solid rgba(110,231,183,0.25)",
-          }}>
-            <Trophy size={16} color="#6EE7B7" />
-            <span style={{ fontSize: 13, color: "#6EE7B7", fontWeight: 700 }}>
-              Mission complete. That's a streak day locked in — go enjoy it.
-            </span>
-          </div>
-        )}
       </Card>
 
       {/* ── CURRICULUM-GENERATED MISSION (Project Consistency v1 engine) ── */}
@@ -280,7 +205,7 @@ export function DailyMissionView({
       )}
 
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 14, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 14 }}>
         <FocusCard icon={<BookOpen size={15} color="#FCD34D" />} label="CURRENT COURSE"
           title={currentCourse?.item || "Not set"} sub={currentCourse?.stage} accent="#FCD34D" />
         <FocusCard icon={<Code2 size={15} color="#C4B5FD" />} label="CURRENT PROJECT"
@@ -290,29 +215,6 @@ export function DailyMissionView({
         <FocusCard icon={<Compass size={15} color="#6EE7B7" />} label="NEXT MILESTONE"
           title={nextMilestone?.goal || "None set"} sub={nextMilestone?.deadline} accent="#6EE7B7" />
       </div>
-
-      {/* ── DAILY SHAPE — live schedule with current block highlighted ── */}
-      <Card>
-        <SectionHead icon={<Sunrise size={15} color="#FCD34D" />} title="YOUR DAILY SHAPE" />
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10, marginTop: 14 }}>
-          {SCHEDULE.map((s) => {
-            const active = s.slot === currentBlock().slot;
-            return (
-              <div key={s.slot} style={{
-                background: active ? "rgba(252,211,77,0.1)" : "rgba(255,255,255,0.02)",
-                border: active ? "1px solid rgba(252,211,77,0.4)" : "1px solid rgba(255,255,255,0.06)",
-                borderRadius: 10, padding: "12px 14px", position: "relative",
-              }}>
-                {active && (
-                  <div style={{ position: "absolute", top: 10, right: 10, width: 7, height: 7, borderRadius: "50%", background: "#FCD34D", boxShadow: "0 0 8px #FCD34D" }} />
-                )}
-                <div style={{ fontSize: 10, color: "#FCD34D", fontWeight: 700 }}>{s.time}</div>
-                <div style={{ fontSize: 12, color: "#E2E8F0", marginTop: 3 }}>{s.label}</div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
     </div>
   );
 
@@ -323,26 +225,6 @@ export function DailyMissionView({
 }
 
 // ─── helpers ──────────────────────────────────────────────────────────────
-
-const SCHEDULE = [
-  { time: "7:00 AM",        label: "Get ready",                      slot: "Morning (7-9AM)" },
-  { time: "9:15 AM",        label: "College starts",                 slot: "College (9-4PM)" },
-  { time: "6 – 7 PM",       label: "Home",                            slot: "Evening (7-9PM)" },
-  { time: "Evening",        label: "Study block · weekdays 2–3h",     slot: "Evening (7-9PM)" },
-  { time: "Night",          label: "Wind down / review",              slot: "Night (9-11PM)" },
-  { time: "Weekend",        label: "Deep work block · 4–5h",          slot: "Weekend Block" },
-];
-
-function currentBlock() {
-  const h = new Date().getHours();
-  const isWeekend = [0, 6].includes(new Date().getDay());
-  if (isWeekend) return { slot: "Weekend Block" };
-  if (h < 7) return { slot: "Night (9-11PM)" };
-  if (h < 9) return { slot: "Morning (7-9AM)" };
-  if (h < 18) return { slot: "College (9-4PM)" };
-  if (h < 21) return { slot: "Evening (7-9PM)" };
-  return { slot: "Night (9-11PM)" };
-}
 
 function useGreeting() {
   const h = new Date().getHours();
@@ -380,14 +262,6 @@ function RingStat({ value, label, sub, color }) {
   );
 }
 
-function ProgressBar({ pct, color }) {
-  return (
-    <div style={{ height: 8, borderRadius: 6, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
-      <div style={{ width: `${pct}%`, height: "100%", background: color, borderRadius: 6, transition: "width 0.5s ease" }} />
-    </div>
-  );
-}
-
 function SectionHead({ icon, title, right }) {
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -396,38 +270,6 @@ function SectionHead({ icon, title, right }) {
         <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.06em" }}>{title}</span>
       </div>
       {right && <span style={{ fontSize: 13, fontWeight: 800, color: "#fff" }}>{right}</span>}
-    </div>
-  );
-}
-
-function TaskRow({ task, onToggle, onDelete }) {
-  const done = task.status === "Completed";
-  return (
-    <div style={{
-      display: "flex", alignItems: "center", gap: 10, padding: "9px 10px", borderRadius: 8,
-      background: done ? "rgba(110,231,183,0.05)" : "rgba(255,255,255,0.02)",
-      border: "1px solid " + (done ? "rgba(110,231,183,0.18)" : "rgba(255,255,255,0.05)"),
-    }}>
-      <button onClick={onToggle} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex" }}>
-        {done ? <CheckCircle2 size={18} color="#6EE7B7" /> : <Circle size={18} color="#475569" />}
-      </button>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{
-          fontSize: 13, color: done ? "#64748B" : "#E2E8F0",
-          textDecoration: done ? "line-through" : "none",
-        }}>
-          {task.task}
-        </div>
-        {task.timeSlot && <div style={{ fontSize: 10, color: "#475569", marginTop: 1 }}>{task.timeSlot}</div>}
-      </div>
-      {task.priority === "High" && !done && (
-        <span style={{ fontSize: 9, fontWeight: 700, color: "#FB923C", background: "rgba(251,146,60,0.1)", padding: "2px 6px", borderRadius: 4 }}>
-          HIGH
-        </span>
-      )}
-      <button onClick={onDelete} style={{ ...iconGhostBtn, opacity: 0.5 }}>
-        <X size={13} />
-      </button>
     </div>
   );
 }

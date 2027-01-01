@@ -12,8 +12,10 @@ import { calcStreak, today } from "./utils/helpers";
 import { useActivityGoalNotifications } from "./hooks/useActivityGoalNotifications";
 
 // Components
+import { Sidebar }      from "./components/Sidebar";
 import { Header }       from "./components/Header";
 import { Notification } from "./components/Notification";
+import { PLAN_365, todayDayNum } from "./data/curriculum365";
 
 // Views
 import { LoginView }    from "./views/LoginView";
@@ -23,23 +25,17 @@ import { ReportsView }  from "./views/ReportsView";
 import { SettingsView } from "./views/SettingsView";
 
 // Project Consistency views
-import { GoalsView }          from "./views/GoalsView";
 import { RoadmapView }        from "./views/RoadmapView";
 import { CertificationsView } from "./views/CertificationsView";
-import { HabitsView }         from "./views/HabitsView";
 import { NotesView }          from "./views/NotesView";
 import { ResourcesView }      from "./views/ResourcesView";
 import { PlacementView }      from "./views/PlacementView";
 import { ProjectsView }       from "./views/ProjectsView";
-import { StudySessionsView }  from "./views/StudySessionsView";
-import { DailyPlannerView }   from "./views/DailyPlannerView";
-import { WeeklyReviewView }   from "./views/WeeklyReviewView";
 import { StatisticsView }     from "./views/StatisticsView";
 import { DailyMissionView }   from "./views/DailyMissionView";
 import { DailyPlanView } from "./views/DailyPlanView";
 import { AllDaysView } from "./views/AllDaysView";
 import { SyllabusResourcesView } from "./views/SyllabusResourcesView";
-import { LinkVaultView } from "./views/LinkVaultView";
 import { useMissionEngine } from "./hooks/useMissionEngine";
 
 const VIEW_MAP = {
@@ -53,24 +49,30 @@ const VIEW_MAP = {
   allDays:        AllDaysView,
   syllabusResources: SyllabusResourcesView,
   dailyMission:   DailyMissionView,
-  planner:        DailyPlannerView,
-  goals:          GoalsView,
   roadmap:        RoadmapView,
   projects:       ProjectsView,
   certifications: CertificationsView,
-  studySessions:  StudySessionsView,
   resources:      ResourcesView,
   notes:          NotesView,
-  habits:         HabitsView,
   statistics:     StatisticsView,
   placement:      PlacementView,
-  weeklyReview:   WeeklyReviewView,
-  linkVault:      LinkVaultView,
 };
 
 export default function App() {
-  const [view,         setView]         = useState("dashboard");
-  const [notification, setNotification] = useState(null);
+  const [view,             setView]             = useState("dashboard");
+  const [notification,     setNotification]     = useState(null);
+  const [sidebarOpen,      setSidebarOpen]      = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem("devtrack_sidebar_collapsed") === "1"; } catch { return false; }
+  });
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try { localStorage.setItem("devtrack_sidebar_collapsed", next ? "1" : "0"); } catch {}
+      return next;
+    });
+  };
 
   // ── Auth ────────────────────────────────────────────────────────────────────
   const { user, loading: authLoading, signIn, logout } = useAuth();
@@ -157,7 +159,13 @@ export default function App() {
   // ── Main app ────────────────────────────────────────────────────────────────
   const ActiveView = VIEW_MAP[view] || Dashboard;
 
+  const completedMap       = engine.engineState?.completedDays || {};
+  const completedDaysCount = Object.keys(completedMap).length;
+  const currentPlanDay     = todayDayNum();
+  const missedDaysCount    = PLAN_365.filter((d) => d.day < currentPlanDay && !completedMap[d.day]).length;
+
   const sharedProps = {
+    view, setView,
     entries, categories, projects, goals, activityGoals,
     setGoals:            handleGoals,
     addEntry:            handleAddEntry,
@@ -197,39 +205,39 @@ export default function App() {
   };
 
   return (
-    <div style={{
-      minHeight:     "100vh",
-      background:    "#0A0A0F",
-      fontFamily:    "'DM Mono', 'Fira Code', monospace",
-      color:         "#E2E8F0",
-      display:       "flex",
-      flexDirection: "column",
-    }}>
+    <div className="app-shell">
       <Notification notification={notification} />
 
-      <Header
+      <Sidebar
         view={view}
         setView={setView}
-        streak={streak}
         todaySeconds={todaySeconds}
-        user={user}
-        logout={logout}
+        dailyGoalSeconds={goals.daily || 0}
+        completedDaysCount={completedDaysCount}
+        missedDaysCount={missedDaysCount}
+        isOpen={sidebarOpen}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapse}
+        onClose={() => setSidebarOpen(false)}
       />
 
-      <main style={{ flex: 1, overflow: "auto" }}>
-        <ActiveView {...sharedProps} />
-      </main>
+      <div className="app-main">
+        <Header
+          view={view}
+          setView={setView}
+          streak={streak}
+          todaySeconds={todaySeconds}
+          user={user}
+          logout={logout}
+          onOpenMenu={() => setSidebarOpen(true)}
+        />
+
+        <main className="app-content">
+          <ActiveView {...sharedProps} />
+        </main>
+      </div>
 
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;600;700&display=swap');
-        * { box-sizing: border-box; }
-        ::-webkit-scrollbar { width: 4px; }
-        ::-webkit-scrollbar-track { background: #0A0A0F; }
-        ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 2px; }
-        @keyframes slideIn {
-          from { opacity: 0; transform: translateX(20px); }
-          to   { opacity: 1; transform: translateX(0); }
-        }
         input[type=number]::-webkit-inner-spin-button,
         input[type=number]::-webkit-outer-spin-button { opacity: 1; }
         input, select, textarea { color-scheme: dark; }
