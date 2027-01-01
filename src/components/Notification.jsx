@@ -8,9 +8,9 @@ export function Notification({ notification }) {
   if (!notification) return null;
 
   const colors = {
-    success: { bg: "#065F46", border: "#10B981" },
-    info:    { bg: "#1E3A5F", border: "#3B82F6" },
-    error:   { bg: "#7F1D1D", border: "#EF4444" },
+    success: { bg: "#141414", border: "#ffffff" },
+    info:    { bg: "#111111", border: "#525252" },
+    error:   { bg: "var(--red-deep)", border: "var(--red-core)" },
   };
   const c = colors[notification.type] || colors.info;
 

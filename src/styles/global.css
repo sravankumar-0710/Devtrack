@@ -5,7 +5,7 @@
 /* ─── CSS VARIABLES ──────────────────────────────────────────────────────────*/
 :root {
   /* Background layers */
-  --bg-base:      #0A0A0F;
+  --bg-base:      #0b0b0b;
   --bg-surface:   rgba(255,255,255,0.03);
   --bg-elevated:  rgba(255,255,255,0.06);
 
@@ -14,18 +14,18 @@
   --border-mid:   rgba(255,255,255,0.12);
 
   /* Text */
-  --text-primary:   #E2E8F0;
-  --text-secondary: #94A3B8;
-  --text-muted:     #64748B;
+  --text-primary:   #e7e7e7;
+  --text-secondary: #a1a1a1;
+  --text-muted:     #727272;
 
   /* Accent palette */
-  --accent-green:  #6EE7B7;
-  --accent-blue:   #93C5FD;
-  --accent-red:    #FCA5A5;
-  --accent-yellow: #FCD34D;
-  --accent-purple: #C4B5FD;
-  --accent-cyan:   #6EE7F7;
-  --accent-pink:   #F472B6;
+  --accent-green:  #f4f4f4;
+  --accent-blue:   #d4d4d4;
+  --accent-red:    #d4d4d4;
+  --accent-yellow: #e4e4e4;
+  --accent-purple: #a2a2a2;
+  --accent-cyan:   #d4d4d4;
+  --accent-pink:   #a2a2a2;
 
   /* Radii */
   --radius-sm: 6px;
@@ -50,7 +50,7 @@ html, body, #root {
 /* ─── SCROLLBAR ──────────────────────────────────────────────────────────────*/
 ::-webkit-scrollbar       { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: var(--bg-base); }
-::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 2px; }
+::-webkit-scrollbar-thumb { background: #282828; border-radius: 2px; }
 
 /* ─── ANIMATIONS ─────────────────────────────────────────────────────────────*/
 @keyframes slideIn {
@@ -213,8 +213,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 .sidebar-nav-item-active {
-  background: rgba(110, 231, 183, 0.1);
-  border-color: rgba(110, 231, 183, 0.22);
+  background: rgba(244, 244, 244, 0.1);
+  border-color: rgba(244, 244, 244, 0.22);
   color: var(--accent-green);
   font-weight: 700;
 }
@@ -264,7 +264,7 @@ input:focus, select:focus, textarea:focus {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: rgba(10, 10, 15, 0.85);
+  background: rgba(10, 10, 10, 0.85);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
   position: sticky;
@@ -301,8 +301,8 @@ input:focus, select:focus, textarea:focus {
   gap: 6px;
   padding: 6px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(110, 231, 183, 0.3);
-  background: rgba(110, 231, 183, 0.12);
+  border: 1px solid rgba(244, 244, 244, 0.3);
+  background: rgba(244, 244, 244, 0.12);
   color: var(--accent-green);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -313,7 +313,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .topbar-action-btn:hover {
-  background: rgba(110, 231, 183, 0.2);
+  background: rgba(244, 244, 244, 0.2);
 }
 
 .app-content {
@@ -421,7 +421,7 @@ input:focus, select:focus, textarea:focus {
     top: 0;
     transform: translateX(-100%);
     transition: transform 0.22s ease;
-    background: #0D0E15;
+    background: #0e0e0e;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
   }
   .app-sidebar-open {
@@ -518,7 +518,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .planner-segment-btn-active {
-  background: rgba(110, 231, 183, 0.14);
+  background: rgba(244, 244, 244, 0.14);
   color: var(--accent-green);
 }
 
@@ -576,12 +576,12 @@ input:focus, select:focus, textarea:focus {
 }
 
 .planner-day-col-today {
-  border-color: rgba(110, 231, 183, 0.42);
-  background: rgba(110, 231, 183, 0.03);
+  border-color: rgba(244, 244, 244, 0.42);
+  background: rgba(244, 244, 244, 0.03);
 }
 
 .planner-day-col-selected {
-  box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(244, 244, 244, 0.35);
 }
 
 .planner-day-head {
@@ -723,8 +723,8 @@ html {
   margin-top: 8px;
   margin-bottom: 4px;
   border-radius: 10px;
-  background: linear-gradient(90deg, rgba(110, 231, 183, 0.1), rgba(255, 255, 255, 0.02));
-  border: 1px solid rgba(110, 231, 183, 0.22);
+  background: linear-gradient(90deg, rgba(244, 244, 244, 0.1), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(244, 244, 244, 0.22);
 }
 
 .planner-week-meta {
@@ -863,7 +863,7 @@ html {
 }
 
 .planner-hscroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(110, 231, 183, 0.45);
+  background: rgba(244, 244, 244, 0.45);
 }
 
 .planner-col {
@@ -884,14 +884,14 @@ html {
 }
 
 .planner-col-today {
-  border-color: rgba(110, 231, 183, 0.55);
-  background: rgba(110, 231, 183, 0.045);
-  box-shadow: 0 0 0 1px rgba(110, 231, 183, 0.18);
+  border-color: rgba(244, 244, 244, 0.55);
+  background: rgba(244, 244, 244, 0.045);
+  box-shadow: 0 0 0 1px rgba(244, 244, 244, 0.18);
 }
 
 .planner-col-selected {
-  border-color: rgba(147, 197, 253, 0.5);
-  background: rgba(147, 197, 253, 0.035);
+  border-color: rgba(244, 244, 244, 0.5);
+  background: rgba(244, 244, 244, 0.035);
 }
 
 .planner-col-tasks {
@@ -992,8 +992,8 @@ html {
 }
 
 .notes-list-item-active {
-  background: rgba(110, 231, 183, 0.07);
-  border-color: rgba(110, 231, 183, 0.32);
+  background: rgba(244, 244, 244, 0.07);
+  border-color: rgba(244, 244, 244, 0.32);
 }
 
 .notes-editor-pane {
@@ -1089,8 +1089,8 @@ html {
   gap: 6px;
   padding: 7px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(110, 231, 183, 0.35);
-  background: rgba(110, 231, 183, 0.12);
+  border: 1px solid rgba(244, 244, 244, 0.35);
+  background: rgba(244, 244, 244, 0.12);
   color: var(--accent-green);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1101,7 +1101,7 @@ html {
 }
 
 .btn-accent-soft:hover {
-  background: rgba(110, 231, 183, 0.2);
+  background: rgba(244, 244, 244, 0.2);
 }
 
 .btn-surface {
@@ -1133,8 +1133,8 @@ html {
   gap: 5px;
   padding: 7px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(252, 165, 165, 0.3);
-  background: rgba(252, 165, 165, 0.1);
+  border: 1px solid rgba(244, 244, 244, 0.3);
+  background: rgba(244, 244, 244, 0.1);
   color: var(--accent-red);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1145,7 +1145,7 @@ html {
 }
 
 .btn-danger-ghost:hover {
-  background: rgba(252, 165, 165, 0.18);
+  background: rgba(244, 244, 244, 0.18);
 }
 
 .btn-icon-ghost {
@@ -1210,8 +1210,8 @@ html {
 }
 
 .ui-pill-active {
-  border-color: rgba(110, 231, 183, 0.4);
-  background: rgba(110, 231, 183, 0.14);
+  border-color: rgba(244, 244, 244, 0.4);
+  background: rgba(244, 244, 244, 0.14);
   color: var(--accent-green);
 }
 

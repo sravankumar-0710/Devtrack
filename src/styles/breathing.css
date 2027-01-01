@@ -1,0 +1,596 @@
+/* ─── DEVTRACK – Breathing Room + Magic Bento Monochrome Theme ─────────────── */
+/* Matches React Bits Magic Bento dark obsidian palette (#191919 / #121212 / #f4f4f4) */
+
+:root {
+  --bg-base:       #000000;
+  --bg-surface:    #0a0a0a;
+  --bg-elevated:   #171717;
+  --border:        #222222;
+  --border-mid:    #333333;
+  --text-primary:  #ffffff;
+  --text-secondary: #b3b3b3;
+  --text-muted:    #737373;
+  --accent-green:  #ffffff;
+  --accent-blue:   #d4d4d4;
+  --accent-purple: #a3a3a3;
+  --accent-yellow: #e5e5e5;
+  --accent-red:    #f87171;
+
+  /* Multi-variant studio red accent palette blended over monochrome */
+  --red-deep:      #3b0a0a;
+  --red-oxblood:   #7f1d1d;
+  --red-crimson:   #991b1b;
+  --red-core:      #dc2626;
+  --red-bright:    #ef4444;
+  --red-soft:      #f87171;
+  --red-rose:      #fca5a5;
+  --red-rgb:       220, 38, 38;
+}
+
+.mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Switch general UI copy from monospace to Space Grotesk for easy scanning */
+html, body, #root,
+.app-shell,
+.sidebar-nav-item,
+.btn,
+.btn-accent,
+.btn-accent-soft,
+.btn-surface,
+.btn-danger-ghost,
+.ui-pill,
+.planner-segment-btn,
+.planner-detail-toggle,
+.dash-inline-link,
+.notes-list-item,
+input, select, textarea {
+  font-family: var(--font-ui);
+}
+
+/* Scroll-triggered spring-pop reveal (matches AnimatedList) */
+[data-scroll-reveal="pending"] {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0) scale(0.91);
+}
+
+[data-scroll-reveal="in"] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--sr-delay, 0ms),
+    transform 640ms cubic-bezier(0.34, 1.4, 0.64, 1) var(--sr-delay, 0ms);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  [data-scroll-reveal="in"] {
+    transition:
+      opacity 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--sr-delay, 0ms),
+      transform 640ms linear(
+        0, 0.0603, 0.2033, 0.3821, 0.5633, 0.7258, 0.8584, 0.9574, 1.0242, 1.0634,
+        1.0809, 1.0828, 1.0747, 1.0613, 1.046, 1.0313, 1.0186, 1.0085, 1.0012,
+        0.9965, 0.994, 0.9931, 0.9933, 0.9941, 0.9953, 0.9966, 0.9978, 0.9988, 1
+      ) var(--sr-delay, 0ms);
+  }
+}
+
+/* Pure black canvas + fixed GPU-composited symmetrical oxblood glow (zero scroll repaint) */
+.app-shell {
+  position: relative;
+  min-height: 100vh;
+  background: #000000 !important;
+}
+
+.app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 68% 360px at 50% 0%, rgba(127, 29, 29, 0.16), transparent 72%),
+    radial-gradient(ellipse 68% 320px at 50% 100%, rgba(59, 10, 10, 0.18), transparent 72%);
+}
+
+.app-shell > .app-main {
+  position: relative;
+  z-index: 1;
+}
+
+.app-shell-dock {
+  display: block;
+}
+
+.app-shell-sidebar {
+  display: flex;
+}
+
+.app-content {
+  padding-bottom: 44px;
+}
+
+.sidebar-nav-item-active {
+  background: linear-gradient(90deg, rgba(127, 29, 29, 0.28), rgba(244, 244, 244, 0.04)) !important;
+  border-color: rgba(220, 38, 38, 0.4) !important;
+  box-shadow: inset 2px 0 0 var(--red-core) !important;
+  color: #ffffff !important;
+}
+
+.btn-accent {
+  background: #f4f4f4 !important;
+  color: #111111 !important;
+}
+
+.btn-accent-soft {
+  background: rgba(244, 244, 244, 0.09) !important;
+  border-color: rgba(244, 244, 244, 0.2) !important;
+  color: #f4f4f4 !important;
+}
+
+.ui-pill-active,
+.planner-segment-btn-active {
+  background: rgba(244, 244, 244, 0.12) !important;
+  border-color: rgba(244, 244, 244, 0.28) !important;
+  color: #f4f4f4 !important;
+}
+
+.planner-col-today {
+  border-color: rgba(220, 38, 38, 0.55) !important;
+  background: linear-gradient(180deg, rgba(59, 10, 10, 0.28) 0%, rgba(12, 12, 12, 0.92) 45%) !important;
+  box-shadow: 0 0 0 1px rgba(153, 27, 27, 0.35), 0 12px 32px -18px rgba(var(--red-rgb), 0.35) !important;
+}
+
+.notes-list-item-active {
+  background: linear-gradient(90deg, rgba(127, 29, 29, 0.28), rgba(244, 244, 244, 0.06)) !important;
+  border-color: rgba(220, 38, 38, 0.45) !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: rgba(239, 68, 68, 0.55) !important;
+}
+
+.animated-list__ring {
+  box-shadow: inset 0 0 0 1px rgba(244, 244, 244, 0.3) !important;
+  background: rgba(244, 244, 244, 0.05) !important;
+}
+
+.page-title {
+  color: #f4f4f4;
+}
+
+/* Relaxed Sidebar (preserving collapsed 72px rail specificity) */
+.app-sidebar {
+  width: 256px;
+  background: #050505;
+  border-right-color: #1c1c1c;
+}
+
+.app-sidebar.app-sidebar-collapsed {
+  width: 72px;
+}
+
+.sidebar-brand {
+  height: 68px;
+  padding: 0 20px;
+  border-bottom-color: rgba(255, 255, 255, 0.055);
+}
+
+.app-sidebar.app-sidebar-collapsed .sidebar-brand {
+  padding: 0;
+  justify-content: center;
+}
+
+.sidebar-nav {
+  padding: 14px 12px;
+  gap: 14px;
+}
+
+.app-sidebar.app-sidebar-collapsed .sidebar-nav {
+  padding: 12px 10px;
+  gap: 8px;
+}
+
+.sidebar-group {
+  gap: 2px;
+}
+
+.sidebar-group-label {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: rgba(161, 161, 161, 0.6);
+  padding: 0 12px 5px;
+}
+
+.sidebar-nav-item {
+  padding: 8px 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  border-radius: 10px;
+  gap: 12px;
+}
+
+.app-sidebar.app-sidebar-collapsed .sidebar-nav-item {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.sidebar-nav-badge {
+  font-size: 10.5px;
+}
+
+.sidebar-footer {
+  padding: 12px 14px;
+  border-top-color: rgba(255, 255, 255, 0.055);
+}
+
+.app-sidebar.app-sidebar-collapsed .sidebar-footer {
+  padding: 10px;
+}
+
+.sidebar-nav-item-active {
+  background: #171717;
+  border-color: #333333;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sidebar-goal-card {
+  border-radius: 14px;
+  padding: 14px 15px;
+  background: linear-gradient(180deg, #141414 0%, #090909 100%);
+  border: 1px solid #242424;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Airier Top Bar with centered crimson hairline mirroring Dock */
+.app-topbar {
+  height: 68px;
+  padding: 0 32px;
+  gap: 16px;
+  background: rgba(0, 0, 0, 0.92);
+  border-bottom-color: #1c1c1c;
+}
+
+.app-topbar::after {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(153, 27, 27, 0.5), var(--red-core), rgba(153, 27, 27, 0.5), transparent);
+  pointer-events: none;
+}
+
+.topbar-clock {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: rgba(244, 244, 244, 0.48);
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+.topbar-meta-pill {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  padding: 4px 8px;
+  background: transparent;
+  border: none;
+}
+
+.topbar-action-btn {
+  font-size: 12.5px;
+  font-weight: 600;
+  background: transparent !important;
+  border: none !important;
+  padding: 4px 6px !important;
+  color: rgba(244, 244, 244, 0.78) !important;
+}
+
+.topbar-action-btn:hover {
+  background: transparent !important;
+  color: #f4f4f4 !important;
+}
+
+.section-label {
+  font-size: 12px;
+}
+
+.dash-inline-link {
+  font-size: 11.5px;
+}
+
+/* Roomier Page Shells & Grids */
+.page-shell {
+  max-width: 1120px;
+  padding: 32px 36px 72px;
+}
+
+.page-shell-wide {
+  max-width: 1400px;
+  padding: 32px 36px 64px;
+}
+
+.page-title {
+  font-size: 21px;
+  letter-spacing: -0.01em;
+}
+
+.dash-container {
+  max-width: 1380px;
+  padding: 32px 36px 64px;
+  gap: 24px;
+}
+
+.dash-hero-grid {
+  gap: 32px;
+}
+
+.dash-kpi-grid {
+  gap: 20px;
+}
+
+/* Pack dashboard cards to their content height (eliminates huge empty card voids) */
+.dash-main-grid {
+  gap: 24px;
+  align-items: start;
+}
+
+.dash-col-stack {
+  gap: 24px;
+}
+
+.dash-col-stack > div:last-child {
+  flex: initial;
+}
+
+.dash-two-col {
+  gap: 24px;
+  align-items: start;
+}
+
+.dash-tracks-grid {
+  gap: 14px;
+}
+
+/* Softer Box-Inside-Box Surfaces */
+.subtle-tile {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 15px 16px;
+}
+
+.search-box {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 8px 14px;
+}
+
+.search-box input {
+  font-size: 13.5px;
+}
+
+.ui-pill {
+  padding: 6px 13px;
+  font-size: 12.5px;
+  border-color: rgba(255, 255, 255, 0.06);
+  border-radius: 9px;
+}
+
+/* Monochrome glossy buttons matching Magic Bento */
+.btn-accent {
+  padding: 9px 16px;
+  font-size: 13.5px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #000000;
+  border: none;
+}
+
+.btn-accent:hover {
+  background: #e5e5e5;
+}
+
+.btn-surface {
+  padding: 9px 16px;
+  font-size: 13.5px;
+  border-radius: 10px;
+  background: #141414;
+  border: 1px solid #2e2e2e;
+  color: #ffffff;
+}
+
+.btn-surface:hover {
+  background: #222222;
+}
+
+.btn-accent-soft {
+  padding: 8px 14px;
+  font-size: 12.5px;
+  border-radius: 9px;
+  background: #1a1a1a;
+  border: 1px solid #383838;
+  color: #ffffff;
+}
+
+.btn-accent-soft:hover {
+  background: #262626;
+}
+
+.btn-danger-ghost {
+  padding: 8px 14px;
+  font-size: 12.5px;
+  border-radius: 9px;
+  background: rgba(59, 10, 10, 0.55);
+  border: 1px solid var(--red-crimson);
+  color: var(--red-rose);
+}
+
+.btn-danger-ghost:hover {
+  background: var(--red-oxblood);
+  border-color: var(--red-core);
+  color: #ffffff;
+}
+
+.ui-pill-active {
+  background: #242424;
+  border-color: #4d4d4d;
+  color: #ffffff;
+}
+
+/* True black-to-white MagicBento card surface across ALL views */
+.card {
+  background: linear-gradient(180deg, #141414 0%, #080808 100%) !important;
+  border: none !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 24px 48px -28px rgba(0, 0, 0, 0.95),
+    0 8px 18px -12px rgba(0, 0, 0, 0.85) !important;
+}
+
+/* Exact MagicBento spotlight + crisp 1px outer border glow + click wave lines on ALL views */
+[data-magic-glow="true"] {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-magic-glow="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    var(--mg-spot-size, 120px) circle at var(--mg-x, -999px) var(--mg-y, -999px),
+    rgba(255, 255, 255, calc(0.08 * var(--mg-hot, 0))) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+}
+
+[data-magic-glow="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: radial-gradient(
+    var(--mg-border-size, 96px) circle at var(--mg-x, -999px) var(--mg-y, -999px),
+    rgba(255, 255, 255, calc(0.9 * var(--mg-near, 0))) 0%,
+    rgba(255, 255, 255, calc(0.35 * var(--mg-near, 0))) 52%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* Roomier All Days Horizontal Planner */
+.planner-shell-page {
+  max-width: 1460px;
+  padding: 32px 36px 64px;
+}
+
+.planner-hscroll {
+  gap: 16px;
+  padding: 6px 2px 16px;
+}
+
+.planner-col {
+  flex: 0 0 238px;
+  min-height: 480px;
+  padding: 18px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border-color: rgba(255, 255, 255, 0.055);
+  contain: layout style paint;
+}
+
+.planner-day-head {
+  padding-bottom: 12px;
+  margin-bottom: 10px;
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.planner-col-tasks {
+  gap: 10px;
+}
+
+.planner-card-task {
+  padding: 12px 13px;
+  border-radius: 10px;
+}
+
+.planner-card-task:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Roomier 2-Pane Notes & Projects Workspaces */
+.notes-shell-page {
+  max-width: 1420px;
+  padding: 32px 36px 64px;
+}
+
+.notes-layout {
+  grid-template-columns: 316px minmax(0, 1fr);
+  gap: 24px;
+}
+
+.notes-list-scroll {
+  gap: 10px;
+}
+
+.notes-list-item {
+  padding: 14px 15px;
+  border-radius: 12px;
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.028);
+}
+
+.notes-list-item:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.notes-list-item-active {
+  background: rgba(202, 202, 202, 0.08);
+  border-color: rgba(202, 202, 202, 0.3);
+}
+
+@media (max-width: 900px) {
+  .app-sidebar.app-sidebar-collapsed {
+    width: 256px;
+  }
+  .page-shell,
+  .page-shell-wide,
+  .dash-container,
+  .planner-shell-page,
+  .notes-shell-page {
+    padding: 20px 18px 48px;
+  }
+  .app-topbar {
+    padding: 0 18px;
+    height: 62px;
+  }
+  .notes-layout {
+    grid-template-columns: 1fr;
+  }
+  .planner-col {
+    flex: 0 0 218px;
+  }
+}

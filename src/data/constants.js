@@ -1,19 +1,19 @@
 export const PRESET_CATEGORIES = [
-  { id: "study",    name: "Study",            color: "#6EE7B7", icon: "BookOpen" },
-  { id: "coding",   name: "Coding",           color: "#93C5FD", icon: "Code2"   },
-  { id: "project",  name: "Project Building", color: "#FCA5A5", icon: "Hammer"  },
-  { id: "reading",  name: "Reading",          color: "#FCD34D", icon: "FileText"},
-  { id: "dsa",      name: "DSA",              color: "#C4B5FD", icon: "Zap"     },
-  { id: "exercise", name: "Exercise",         color: "#6EE7F7", icon: "Coffee"  },
+  { id: "study",    name: "Study",            color: "#cacaca", icon: "BookOpen" },
+  { id: "coding",   name: "Coding",           color: "#bebebe", icon: "Code2"   },
+  { id: "project",  name: "Project Building", color: "#b7b7b7", icon: "Hammer"  },
+  { id: "reading",  name: "Reading",          color: "#d2d2d2", icon: "FileText"},
+  { id: "dsa",      name: "DSA",              color: "#bdbdbd", icon: "Zap"     },
+  { id: "exercise", name: "Exercise",         color: "#cecece", icon: "Coffee"  },
 ];
 
 export const PRESET_PROJECTS = [
-  { id: "p1", name: "SecureVault",   color: "#F472B6" },
-  { id: "p2", name: "Portfolio Site", color: "#34D399" },
+  { id: "p1", name: "SecureVault",   color: "#939393" },
+  { id: "p2", name: "Portfolio Site", color: "#adadad" },
 ];
 
 export const PROJECT_COLORS = [
-  "#6EE7B7", "#93C5FD", "#C4B5FD", "#FCD34D", "#FB923C", "#F472B6", "#34D399", "#FCA5A5",
+  "#cacaca", "#bebebe", "#bdbdbd", "#d2d2d2", "#a2a2a2", "#939393", "#adadad", "#b7b7b7",
 ];
 
 export const DEFAULT_GOALS = {

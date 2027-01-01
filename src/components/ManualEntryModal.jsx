@@ -46,7 +46,7 @@ export function ManualEntryModal({ categories, projects, onSave, onClose }) {
     >
       <div
         style={{
-          background:   "#111827",
+          background:   "#181818",
           border:       "1px solid rgba(255,255,255,0.1)",
           borderRadius: 16,
           padding:      28,
@@ -58,7 +58,7 @@ export function ManualEntryModal({ categories, projects, onSave, onClose }) {
           <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "#fff", letterSpacing: "0.05em" }}>
             MANUAL ENTRY
           </h3>
-          <button onClick={onClose} style={btnStyle("#475569")}>
+          <button onClick={onClose} style={btnStyle("#535353")}>
             <X size={14} />
           </button>
         </div>
@@ -81,13 +81,13 @@ export function ManualEntryModal({ categories, projects, onSave, onClose }) {
                 value={form.hours} onChange={(e) => set("hours", e.target.value)}
                 style={{ ...inputStyle, width: 80 }}
               />
-              <span style={{ color: "#64748B", alignSelf: "center" }}>h</span>
+              <span style={{ color: "#727272", alignSelf: "center" }}>h</span>
               <input
                 type="number" placeholder="0" min="0" max="59"
                 value={form.minutes} onChange={(e) => set("minutes", e.target.value)}
                 style={{ ...inputStyle, width: 80 }}
               />
-              <span style={{ color: "#64748B", alignSelf: "center" }}>m</span>
+              <span style={{ color: "#727272", alignSelf: "center" }}>m</span>
             </div>
           </FieldRow>
 
@@ -112,7 +112,7 @@ export function ManualEntryModal({ categories, projects, onSave, onClose }) {
         <button
           onClick={handleSave}
           style={{
-            ...btnStyle("#6EE7B7"),
+            ...btnStyle("#f4f4f4"),
             marginTop:      20,
             width:          "100%",
             justifyContent: "center",
@@ -133,7 +133,7 @@ export function ManualEntryModal({ categories, projects, onSave, onClose }) {
 function FieldRow({ label, children }) {
   return (
     <div>
-      <div style={{ fontSize: 10, color: "#64748B", letterSpacing: "0.08em", marginBottom: 6, fontWeight: 700 }}>
+      <div style={{ fontSize: 10, color: "#727272", letterSpacing: "0.08em", marginBottom: 6, fontWeight: 700 }}>
         {label}
       </div>
       {children}
@@ -146,7 +146,7 @@ const inputStyle = {
   border:       "1px solid rgba(255,255,255,0.1)",
   borderRadius: 8,
   padding:      "8px 12px",
-  color:        "#E2E8F0",
+  color:        "#f4f4f4",
   fontSize:     13,
   fontFamily:   "inherit",
   width:        "100%",

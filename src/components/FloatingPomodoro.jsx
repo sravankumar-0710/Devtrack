@@ -19,11 +19,11 @@ export function FloatingPomodoro({
         justifyContent: "center",
         gap: 8,
         color: "#fff",
-        background: "#0B1220",
+        background: "#121212",
         userSelect: "none",
       }}
     >
-      <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", letterSpacing: "0.08em" }}>
+      <div style={{ fontSize: 10, fontWeight: 700, color: "#727272", letterSpacing: "0.08em" }}>
         {phaseLabel}
       </div>
 
@@ -45,11 +45,11 @@ export function FloatingPomodoro({
           style={{
             display: "flex", alignItems: "center", gap: 6,
             padding: "7px 12px", borderRadius: 8, border: "none",
-            background: phaseColor, color: "#1E293B",
+            background: phaseColor, color: "#191919",
             fontWeight: 700, fontSize: 11, cursor: "pointer",
           }}
         >
-          {isRunning ? <Pause size={12} /> : <Play size={12} fill="#1E293B" />}
+          {isRunning ? <Pause size={12} /> : <Play size={12} fill="#191919" />}
           {isRunning ? "Pause" : "Start"}
         </button>
         <button
@@ -58,7 +58,7 @@ export function FloatingPomodoro({
             display: "flex", alignItems: "center", gap: 6,
             padding: "7px 12px", borderRadius: 8,
             border: "1px solid rgba(255,255,255,0.15)", background: "transparent",
-            color: "#94A3B8", fontWeight: 700, fontSize: 11, cursor: "pointer",
+            color: "#a2a2a2", fontWeight: 700, fontSize: 11, cursor: "pointer",
           }}
         >
           <SkipForward size={12} /> Skip
@@ -69,7 +69,7 @@ export function FloatingPomodoro({
         onClick={onReturn}
         style={{
           marginTop: 6, background: "transparent", border: "none",
-          color: "#475569", fontSize: 10, fontWeight: 700, cursor: "pointer",
+          color: "#535353", fontSize: 10, fontWeight: 700, cursor: "pointer",
           textDecoration: "underline",
         }}
       >

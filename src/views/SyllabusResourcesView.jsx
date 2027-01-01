@@ -2,6 +2,7 @@ import { BookMarked, ExternalLink, Plus, CheckCircle2 } from "lucide-react";
 import { useMemo } from "react";
 import { Card } from "../components/Card";
 import { SectionTitle } from "../components/UI";
+import AnimatedList from "../components/AnimatedList";
 import { CURRICULUM_RESOURCES } from "../data/curriculumResources";
 
 /**
@@ -32,62 +33,79 @@ export function SyllabusResourcesView({ resources = [], addItem }) {
   return (
     <div style={{ maxWidth: 980, margin: "0 auto", padding: "28px 24px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-        <BookMarked size={18} color="#6EE7B7" />
+        <BookMarked size={18} color="#f4f4f4" />
         <h1 style={{ fontSize: 18, fontWeight: 700, color: "#fff", margin: 0 }}>Resources (Syllabus)</h1>
       </div>
       <SectionTitle>
         The platforms the 365-day plan expects you to use for Learn, Practice, and DSA
       </SectionTitle>
 
-      <div style={{ fontSize: 12, color: "#64748B", margin: "6px 0 20px", lineHeight: 1.6 }}>
+      <div style={{ fontSize: 13.5, color: "#a2a2a2", margin: "6px 0 22px", lineHeight: 1.65 }}>
         When a day just says "15 exercises" or "solve 1 problem" without a link, this is where it's
         meant to come from — the syllabus states these once up front instead of repeating them on
         all 365 days. Click "Add to tracker" to copy any of these into your personal Resources page.
       </div>
 
       {CURRICULUM_RESOURCES.map((group) => (
-        <Card key={group.category} style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: group.color, letterSpacing: "0.06em", marginBottom: 10 }}>
+        <Card key={group.category} style={{ marginBottom: 18 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: group.color, letterSpacing: "0.06em", marginBottom: 12 }}>
             {group.category.toUpperCase()}
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {group.items.map((item, i) => {
+          <AnimatedList
+            items={group.items.map((item, i) => ({ ...item, id: `${group.category}-${i}` }))}
+            width="100%"
+            maxHeight="none"
+            gap={8}
+            radius={12}
+            animation="pop"
+            stagger={0.03}
+            showGradients={false}
+            animateOnce
+            frame={false}
+            theme="dark"
+            renderItem={(item) => {
               const already = addedNames.has(item.name.trim().toLowerCase());
               return (
-                <div key={i} style={{
-                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
-                  padding: "10px 12px", borderRadius: 8,
-                  background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)",
+                <div style={{
+                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
+                  width: "100%", minWidth: 0,
                 }}>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: "#E2E8F0" }}>{item.name}</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                      <span style={{ fontSize: 14, fontWeight: 600, color: "#f4f4f4" }}>{item.name}</span>
                       {item.url && (
-                        <a href={item.url} target="_blank" rel="noreferrer" style={{ color: "#64748B", display: "flex" }}>
-                          <ExternalLink size={11} />
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(ev) => ev.stopPropagation()}
+                          style={{ color: "rgba(244, 244, 244,0.5)", display: "flex" }}
+                        >
+                          <ExternalLink size={12} />
                         </a>
                       )}
                     </div>
-                    <div style={{ fontSize: 10, color: "#64748B", marginTop: 2 }}>{item.note}</div>
+                    <div style={{ fontSize: 12, color: "rgba(244, 244, 244,0.55)", marginTop: 3 }}>{item.note}</div>
                   </div>
                   <button
-                    onClick={() => addToTracker(item)}
+                    onClick={(ev) => { ev.stopPropagation(); addToTracker(item); }}
                     disabled={already}
                     style={{
-                      display: "flex", alignItems: "center", gap: 5, flexShrink: 0,
-                      background: already ? "rgba(110,231,183,0.08)" : "rgba(196,181,253,0.1)",
-                      border: `1px solid ${already ? "rgba(110,231,183,0.3)" : "rgba(196,181,253,0.3)"}`,
-                      color: already ? "#6EE7B7" : "#C4B5FD",
-                      borderRadius: 7, padding: "6px 10px", fontSize: 11, fontWeight: 700,
+                      display: "flex", alignItems: "center", gap: 6, flexShrink: 0,
+                      background: already ? "rgba(244, 244, 244,0.08)" : "rgba(244, 244, 244,0.12)",
+                      border: `1px solid ${already ? "rgba(244, 244, 244,0.18)" : "rgba(244, 244, 244,0.28)"}`,
+                      color: "#f4f4f4",
+                      borderRadius: 8, padding: "7px 12px", fontSize: 12, fontWeight: 700,
                       cursor: already ? "default" : "pointer", fontFamily: "inherit",
+                      opacity: already ? 0.72 : 1,
                     }}
                   >
                     {already ? <><CheckCircle2 size={12} /> Added</> : <><Plus size={12} /> Add to tracker</>}
                   </button>
                 </div>
               );
-            })}
-          </div>
+            }}
+          />
         </Card>
       ))}
     </div>

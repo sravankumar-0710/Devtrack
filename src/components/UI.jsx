@@ -1,7 +1,8 @@
 // ─── CARD ─────────────────────────────────────────────────────────────────────
-export function Card({ children, style = {} }) {
+export function Card({ children, style = {}, className = "" }) {
   return (
     <div
+      className={`card ${className}`.trim()}
       style={{
         background: "rgba(255,255,255,0.03)",
         border: "1px solid rgba(255,255,255,0.07)",
@@ -19,6 +20,7 @@ export function Card({ children, style = {} }) {
 export function StatCard({ label, value, sub, color, icon: Icon }) {
   return (
     <div
+      className="card"
       style={{
         background:
           "linear-gradient(135deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01))",
@@ -53,7 +55,7 @@ export function StatCard({ label, value, sub, color, icon: Icon }) {
         <div
           style={{
             fontSize: 10,
-            color: "#64748B",
+            color: "#727272",
             letterSpacing: "0.08em",
             marginTop: 2,
           }}
@@ -66,7 +68,7 @@ export function StatCard({ label, value, sub, color, icon: Icon }) {
 }
 
 // ─── PROGRESS BAR ─────────────────────────────────────────────────────────────
-export function ProgressBar({ pct, color = "#6EE7B7", height = 6 }) {
+export function ProgressBar({ pct, color = "#f4f4f4", height = 6 }) {
   return (
     <div
       style={{
@@ -100,8 +102,8 @@ export function Notification({ notification }) {
         top: 20,
         right: 20,
         zIndex: 9999,
-        background: isSuccess ? "#065F46" : "#1E3A5F",
-        border: `1px solid ${isSuccess ? "#10B981" : "#3B82F6"}`,
+        background: isSuccess ? "#4a4a4a" : "#373737",
+        border: `1px solid ${isSuccess ? "#919191" : "#727272"}`,
         color: "#fff",
         padding: "10px 18px",
         borderRadius: 8,
@@ -124,7 +126,7 @@ export function SectionTitle({ children, style = {} }) {
         fontSize: 11,
         fontWeight: 700,
         letterSpacing: "0.1em",
-        color: "#64748B",
+        color: "#727272",
         textTransform: "uppercase",
         marginBottom: 14,
         ...style,
@@ -142,7 +144,7 @@ export function EmptyState({ message = "No data yet." }) {
       style={{
         textAlign: "center",
         padding: "32px 0",
-        color: "#475569",
+        color: "#535353",
         fontSize: 13,
       }}
     >

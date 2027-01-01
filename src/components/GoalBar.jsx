@@ -17,11 +17,11 @@ export function GoalBar({ label, current, target, color }) {
     <Card>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
         <span
-          style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "#64748B" }}
+          style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "#727272" }}
         >
           {label}
         </span>
-        <span style={{ fontSize: 12, color: "#94A3B8" }}>
+        <span style={{ fontSize: 12, color: "#a2a2a2" }}>
           {fmtH(current)} / {fmtH(target)}
         </span>
       </div>

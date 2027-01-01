@@ -1,25 +1,30 @@
 import { useState, useMemo, useEffect } from "react";
 import {
-  Code2, Search, Plus, Trash2, Save, CheckCircle2, Circle,
+  Code2, Search, Plus, Trash2, Save,
   ExternalLink, Target, Calendar, Layers,
 } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  CheckmarkCircle02Icon, CircleIcon, Delete02Icon, Add01Icon,
+} from "@hugeicons/core-free-icons";
 import { Card } from "../components/Card";
 import { ProgressBar } from "../components/UI";
+import AnimatedList from "../components/AnimatedList";
 
 const STATUS_OPTIONS = ["Idea", "Not Started", "In Progress", "Completed"];
 const DIFFICULTY_OPTIONS = ["Beginner", "Intermediate", "Advanced"];
 
 const STATUS_COLORS = {
-  Idea: "#C4B5FD",
-  "Not Started": "#64748B",
-  "In Progress": "#FCD34D",
-  Completed: "#6EE7B7",
+  Idea: "#a2a2a2",
+  "Not Started": "#727272",
+  "In Progress": "#e4e4e4",
+  Completed: "#f4f4f4",
 };
 
 const DIFF_COLORS = {
-  Beginner: "#6EE7B7",
-  Intermediate: "#93C5FD",
-  Advanced: "#FCA5A5",
+  Beginner: "#f4f4f4",
+  Intermediate: "#d4d4d4",
+  Advanced: "#d4d4d4",
 };
 
 function normalizeUrl(raw) {
@@ -222,14 +227,14 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
     <div className="notes-shell-page">
       <div className="notes-layout">
         {/* ── LEFT PANE: PROJECT LIST ─────────────────────────────────────── */}
-        <Card className="notes-list-pane" style={{ padding: 16 }}>
+        <Card className="notes-list-pane" style={{ padding: 18 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 14 }}>
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                <Code2 size={15} color="#6EE7B7" />
+                <Code2 size={15} color="#f4f4f4" />
                 <h1 style={{ fontSize: 15, fontWeight: 700, color: "#fff", margin: 0 }}>Projects</h1>
               </div>
-              <div style={{ fontSize: 10, color: "#64748B", marginTop: 2 }}>
+              <div style={{ fontSize: 10, color: "#727272", marginTop: 2 }}>
                 {completedCount} done · {inProgressCount} active · {devProjects.length} total
               </div>
             </div>
@@ -240,7 +245,7 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
           </div>
 
           <div className="search-box" style={{ marginBottom: 8 }}>
-            <Search size={12} color="#64748B" />
+            <Search size={12} color="#727272" />
             <input
               placeholder="Search projects..."
               value={query}
@@ -255,7 +260,7 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
             style={{
               width: "100%", marginBottom: 12,
               background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
-              borderRadius: 8, padding: "7px 10px", color: "#E2E8F0", fontSize: 11, fontFamily: "inherit",
+              borderRadius: 8, padding: "7px 10px", color: "#f4f4f4", fontSize: 11, fontFamily: "inherit",
             }}
           >
             <option value="all">All statuses</option>
@@ -263,42 +268,52 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
           </select>
 
           {/* Project Cards */}
-          <div className="notes-list-scroll">
-            {filtered.length === 0 ? (
-              <div style={{ fontSize: 12, color: "#64748B", textAlign: "center", padding: "28px 8px" }}>
-                {devProjects.length === 0 ? "No projects yet — click + New." : "No matching projects."}
-              </div>
-            ) : (
-              filtered.map((p) => {
+          {filtered.length === 0 ? (
+            <div style={{ fontSize: 12.5, color: "rgba(244, 244, 244,0.45)", textAlign: "center", padding: "28px 8px" }}>
+              {devProjects.length === 0 ? "No projects yet — click + New." : "No matching projects."}
+            </div>
+          ) : (
+            <AnimatedList
+              items={filtered}
+              width="100%"
+              maxHeight="calc(100vh - 300px)"
+              gap={8}
+              radius={12}
+              animation="pop"
+              stagger={0.03}
+              animateOnce
+              frame={false}
+              theme="dark"
+              onItemSelect={(p) => selectProject(p)}
+              renderItem={(p) => {
                 const active = !isCreating && activeProject?.id === p.id;
-                const sc = STATUS_COLORS[p.status] || "#94A3B8";
+                const sc = STATUS_COLORS[p.status] || "#a2a2a2";
                 const goals = normalizeGoals(p.miniGoals);
                 const pPct = goals.length > 0
                   ? Math.round((goals.filter((g) => g.done).length / goals.length) * 100)
                   : Math.max(0, Math.min(100, Number(p.progress) || 0));
 
                 return (
-                  <button
-                    key={p.id}
-                    onClick={() => selectProject(p)}
-                    className={`notes-list-item ${active ? "notes-list-item-active" : ""}`}
-                  >
+                  <div style={{ width: "100%", minWidth: 0, textAlign: "left" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 6 }}>
                       <span style={{
                         display: "inline-flex", alignItems: "center", gap: 5,
-                        fontSize: 9, fontWeight: 700, color: sc,
+                        fontSize: 10, fontWeight: 700, color: sc,
                         background: `${sc}18`, padding: "2px 7px", borderRadius: 999,
                       }}>
                         <span style={{ width: 5, height: 5, borderRadius: "50%", background: sc }} />
                         {p.status || "Not Started"}
                       </span>
-                      <span style={{ fontSize: 9, fontWeight: 700, color: "#94A3B8" }}>
-                        {pPct}%
-                      </span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        {active && <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#f4f4f4" }} title="Open" />}
+                        <span className="mono-num" style={{ fontSize: 10.5, fontWeight: 700, color: "rgba(244, 244, 244,0.65)" }}>
+                          {pPct}%
+                        </span>
+                      </div>
                     </div>
 
                     <div style={{
-                      fontSize: 12.5, fontWeight: 700, color: "#fff", marginBottom: 4,
+                      fontSize: 13.5, fontWeight: 700, color: active ? "#f4f4f4" : "#e4e4e4", marginBottom: 4,
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                     }}>
                       {p.project || "Untitled Project"}
@@ -306,42 +321,42 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
 
                     {p.techStack && (
                       <div style={{
-                        fontSize: 10.5, color: "#94A3B8", marginBottom: 7,
+                        fontSize: 11.5, color: "rgba(244, 244, 244,0.52)", marginBottom: 8,
                         overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                       }}>
                         {p.techStack}
                       </div>
                     )}
 
-                    <ProgressBar pct={pPct} color={pPct >= 100 ? "#6EE7B7" : sc} height={4} />
+                    <ProgressBar pct={pPct} color={pPct >= 100 ? "#f4f4f4" : sc} height={4} />
 
                     {goals.length > 0 && (
-                      <div style={{ fontSize: 9.5, color: "#64748B", marginTop: 6 }}>
+                      <div style={{ fontSize: 10.5, color: "rgba(244, 244, 244,0.42)", marginTop: 6 }}>
                         {goals.filter((g) => g.done).length}/{goals.length} mini goals complete
                       </div>
                     )}
-                  </button>
+                  </div>
                 );
-              })
-            )}
-          </div>
+              }}
+            />
+          )}
         </Card>
 
         {/* ── RIGHT PANE: PROJECT WORKSPACE ───────────────────────────────── */}
-        <Card className="notes-editor-pane" style={{ padding: 22 }}>
+        <Card className="notes-editor-pane" style={{ padding: "26px 28px" }}>
           {!activeProject && !isCreating ? (
             <div style={{
               flex: 1, display: "flex", flexDirection: "column", alignItems: "center",
-              justifyContent: "center", gap: 12, color: "#64748B", minHeight: 420,
+              justifyContent: "center", gap: 12, color: "#727272", minHeight: 420,
             }}>
-              <Code2 size={28} color="#475569" />
+              <Code2 size={28} color="#535353" />
               <div style={{ fontSize: 13 }}>Select a project or create one to track mini goals and progress.</div>
               <button
                 onClick={startNewProject}
                 style={{
                   display: "inline-flex", alignItems: "center", gap: 6,
                   padding: "8px 16px", borderRadius: 8, border: "none",
-                  background: "#6EE7B7", color: "#000",
+                  background: "#f4f4f4", color: "#000",
                   fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: "pointer",
                 }}
               >
@@ -362,9 +377,9 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                     onChange={(e) => setDraft({ ...draft, status: e.target.value })}
                     style={{
                       width: 140, background: "rgba(255,255,255,0.04)",
-                      border: `1px solid ${(STATUS_COLORS[draft.status] || "#64748B")}55`,
+                      border: `1px solid ${(STATUS_COLORS[draft.status] || "#727272")}55`,
                       borderRadius: 8, padding: "6px 10px", fontSize: 11.5,
-                      color: STATUS_COLORS[draft.status] || "#E2E8F0", fontFamily: "inherit", fontWeight: 700,
+                      color: STATUS_COLORS[draft.status] || "#f4f4f4", fontFamily: "inherit", fontWeight: 700,
                     }}
                   >
                     {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -377,7 +392,7 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                       width: 130, background: "rgba(255,255,255,0.04)",
                       border: "1px solid rgba(255,255,255,0.1)",
                       borderRadius: 8, padding: "6px 10px", fontSize: 11.5,
-                      color: DIFF_COLORS[draft.difficulty] || "#E2E8F0", fontFamily: "inherit", fontWeight: 600,
+                      color: DIFF_COLORS[draft.difficulty] || "#f4f4f4", fontFamily: "inherit", fontWeight: 600,
                     }}
                   >
                     {DIFFICULTY_OPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -402,24 +417,24 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                 placeholder="Project name..."
                 style={{
                   width: "100%", background: "transparent", border: "none", outline: "none",
-                  padding: "0 0 12px", fontSize: 22, fontWeight: 700, color: "#fff",
+                  padding: "0 0 12px", fontSize: 24, fontWeight: 700, color: "#fff",
                   fontFamily: "inherit",
                 }}
               />
 
               {/* Progress summary bar */}
               <div style={{
-                padding: "12px 14px", borderRadius: 10,
-                background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.06)",
-                marginBottom: 16,
+                padding: "14px 16px", borderRadius: 12,
+                background: "rgba(255,255,255,0.03)", border: "1px solid transparent",
+                marginBottom: 18,
               }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                  <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: "#94A3B8" }}>
+                  <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: "#a2a2a2" }}>
                     PROGRESS {draft.miniGoals.length > 0 ? `(FROM ${goalsDone}/${draft.miniGoals.length} MINI GOALS)` : "(MANUAL)"}
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#6EE7B7" }}>{pct}%</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "#f4f4f4" }}>{pct}%</span>
                 </div>
-                <ProgressBar pct={pct} color="#6EE7B7" height={7} />
+                <ProgressBar pct={pct} color="#f4f4f4" height={7} />
                 {draft.miniGoals.length === 0 && (
                   <input
                     type="range"
@@ -427,14 +442,14 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                     max={100}
                     value={draft.progress}
                     onChange={(e) => setDraft({ ...draft, progress: Number(e.target.value) })}
-                    style={{ width: "100%", marginTop: 10, accentColor: "#6EE7B7" }}
+                    style={{ width: "100%", marginTop: 10, accentColor: "#f4f4f4" }}
                   />
                 )}
               </div>
 
               {/* Metadata grid: Tech Stack, GitHub, Dates */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10, marginBottom: 18 }}>
-                <MetaField icon={<Layers size={12} color="#93C5FD" />} label="TECH STACK">
+                <MetaField icon={<Layers size={12} color="#d4d4d4" />} label="TECH STACK">
                   <input
                     value={draft.techStack}
                     onChange={(e) => setDraft({ ...draft, techStack: e.target.value })}
@@ -443,7 +458,7 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                   />
                 </MetaField>
 
-                <MetaField icon={<ExternalLink size={12} color="#C4B5FD" />} label="GITHUB / REPO">
+                <MetaField icon={<ExternalLink size={12} color="#a2a2a2" />} label="GITHUB / REPO">
                   <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     <input
                       value={draft.github}
@@ -460,8 +475,8 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                         style={{
                           display: "inline-flex", alignItems: "center", justifyContent: "center",
                           width: 30, height: 30, borderRadius: 7,
-                          background: "rgba(147,197,253,0.12)", color: "#93C5FD",
-                          border: "1px solid rgba(147,197,253,0.28)", flexShrink: 0,
+                          background: "rgba(244, 244, 244,0.12)", color: "#d4d4d4",
+                          border: "1px solid rgba(244, 244, 244,0.28)", flexShrink: 0,
                         }}
                       >
                         <ExternalLink size={12} />
@@ -470,7 +485,7 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                   </div>
                 </MetaField>
 
-                <MetaField icon={<Calendar size={12} color="#FCD34D" />} label="TIMELINE">
+                <MetaField icon={<Calendar size={12} color="#e4e4e4" />} label="TIMELINE">
                   <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     <input
                       type="date"
@@ -478,7 +493,7 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                       onChange={(e) => setDraft({ ...draft, startDate: e.target.value })}
                       style={{ ...metaInputStyle, flex: 1, minWidth: 0 }}
                     />
-                    <span style={{ fontSize: 10, color: "#64748B" }}>to</span>
+                    <span style={{ fontSize: 10, color: "#727272" }}>to</span>
                     <input
                       type="date"
                       value={draft.endDate}
@@ -491,62 +506,68 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
 
               {/* Mini Goals / Milestones */}
               <div style={{
-                padding: "14px 16px", borderRadius: 10,
-                background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)",
-                marginBottom: 16,
+                padding: "16px 18px", borderRadius: 12,
+                background: "rgba(255,255,255,0.028)", border: "1px solid transparent",
+                marginBottom: 18,
               }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                    <Target size={13} color="#6EE7B7" />
-                    <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: "#94A3B8" }}>
+                    <Target size={13} color="#f4f4f4" />
+                    <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: "#a2a2a2" }}>
                       MINI GOALS ({goalsDone}/{draft.miniGoals.length})
                     </span>
                   </div>
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
-                  {draft.miniGoals.length === 0 && (
-                    <div style={{ fontSize: 11.5, color: "#64748B", padding: "4px 2px" }}>
+                <div style={{ marginBottom: 12 }}>
+                  {draft.miniGoals.length === 0 ? (
+                    <div style={{ fontSize: 12, color: "rgba(244, 244, 244,0.45)", padding: "6px 2px" }}>
                       Break this project into small milestones to track progress automatically.
                     </div>
+                  ) : (
+                    <AnimatedList
+                      items={draft.miniGoals}
+                      width="100%"
+                      maxHeight={260}
+                      gap={6}
+                      radius={10}
+                      animation="slide"
+                      stagger={0.025}
+                      showGradients={false}
+                      animateOnce
+                      frame={false}
+                      theme="dark"
+                      onItemSelect={(g) => handleToggleGoal(g.id)}
+                      renderItem={(g) => (
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minWidth: 0 }}>
+                          <button
+                            onClick={(ev) => { ev.stopPropagation(); handleToggleGoal(g.id); }}
+                            style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", flexShrink: 0 }}
+                          >
+                            {g.done
+                              ? <HugeiconsIcon icon={CheckmarkCircle02Icon} size={17} color="#f4f4f4" strokeWidth={2} />
+                              : <HugeiconsIcon icon={CircleIcon} size={17} color="#535353" strokeWidth={1.8} />}
+                          </button>
+                          <span
+                            style={{
+                              flex: 1, fontSize: 13, minWidth: 0,
+                              color: g.done ? "rgba(244, 244, 244,0.4)" : "#f4f4f4",
+                              textDecoration: g.done ? "line-through" : "none",
+                            }}
+                          >
+                            {g.text}
+                          </span>
+                          <button
+                            onClick={(ev) => { ev.stopPropagation(); handleDeleteGoal(g.id); }}
+                            title="Remove mini goal"
+                            style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(244, 244, 244,0.45)", padding: 2, display: "flex", flexShrink: 0 }}
+                          >
+                            <HugeiconsIcon icon={Delete02Icon} size={14} strokeWidth={1.8} />
+                          </button>
+                        </div>
+                      )}
+                    />
                   )}
-                  {draft.miniGoals.map((g) => (
-                    <div
-                      key={g.id}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 9,
-                        padding: "8px 10px", borderRadius: 8,
-                        background: g.done ? "rgba(110,231,183,0.06)" : "rgba(255,255,255,0.025)",
-                        border: `1px solid ${g.done ? "rgba(110,231,183,0.22)" : "rgba(255,255,255,0.06)"}`,
-                      }}
-                    >
-                      <button
-                        onClick={() => handleToggleGoal(g.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", flexShrink: 0 }}
-                      >
-                        {g.done
-                          ? <CheckCircle2 size={15} color="#6EE7B7" />
-                          : <Circle size={15} color="#475569" />}
-                      </button>
-                      <span
-                        onClick={() => handleToggleGoal(g.id)}
-                        style={{
-                          flex: 1, fontSize: 12, cursor: "pointer",
-                          color: g.done ? "#64748B" : "#E2E8F0",
-                          textDecoration: g.done ? "line-through" : "none",
-                        }}
-                      >
-                        {g.text}
-                      </span>
-                      <button
-                        onClick={() => handleDeleteGoal(g.id)}
-                        title="Remove mini goal"
-                        style={{ background: "none", border: "none", cursor: "pointer", color: "#64748B", padding: 2, display: "flex" }}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  ))}
                 </div>
 
                 <div style={{ display: "flex", gap: 8 }}>
@@ -558,18 +579,18 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                     style={{
                       flex: 1, background: "rgba(255,255,255,0.03)",
                       border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8,
-                      padding: "8px 10px", fontSize: 12, color: "#E2E8F0", fontFamily: "inherit",
+                      padding: "8px 10px", fontSize: 12, color: "#f4f4f4", fontFamily: "inherit",
                     }}
                   />
                   <button onClick={handleAddGoal} className="btn-accent-soft">
-                    <Plus size={12} /> Add
+                    <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2.2} /> Add
                   </button>
                 </div>
               </div>
 
               {/* Project Brief / Notes */}
               <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: "#64748B", marginBottom: 6 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: "#727272", marginBottom: 6 }}>
                   PROJECT NOTES &amp; BRIEF
                 </div>
                 <textarea
@@ -577,11 +598,11 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
                   onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                   placeholder="Architecture notes, requirements, ideas, or next steps..."
                   style={{
-                    flex: 1, minHeight: 160, width: "100%", resize: "vertical",
+                    flex: 1, minHeight: 170, width: "100%", resize: "vertical",
                     background: "rgba(255,255,255,0.025)",
-                    border: "1px solid rgba(255,255,255,0.07)",
-                    borderRadius: 10, padding: "14px 16px",
-                    color: "#E2E8F0", fontSize: 12.5, lineHeight: 1.65,
+                    border: "1px solid rgba(255,255,255,0.05)",
+                    borderRadius: 12, padding: "16px 18px",
+                    color: "#f4f4f4", fontSize: 13.5, lineHeight: 1.78,
                     fontFamily: "inherit", outline: "none",
                   }}
                 />
@@ -597,12 +618,12 @@ export function ProjectsView({ devProjects = [], addProject, updateProject, dele
 function MetaField({ icon, label, children }) {
   return (
     <div style={{
-      padding: "10px 12px", borderRadius: 9,
-      background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)",
+      padding: "12px 14px", borderRadius: 10,
+      background: "rgba(255,255,255,0.03)", border: "1px solid transparent",
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 6 }}>
         {icon}
-        <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.06em", color: "#64748B" }}>{label}</span>
+        <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.06em", color: "#727272" }}>{label}</span>
       </div>
       {children}
     </div>
@@ -616,7 +637,7 @@ const metaInputStyle = {
   borderRadius: 6,
   padding: "6px 8px",
   fontSize: 11.5,
-  color: "#E2E8F0",
+  color: "#f4f4f4",
   fontFamily: "inherit",
   outline: "none",
 };

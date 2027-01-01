@@ -15,7 +15,7 @@ export function ActivityGoalCard({ goal, category, doneSecs }) {
   const pct      = Math.min(100, Math.round((doneSecs / goal.targetSeconds) * 100));
   const done     = doneSecs >= goal.targetSeconds;
   const remaining = Math.max(0, goal.targetSeconds - doneSecs);
-  const color    = category?.color || "#6EE7B7";
+  const color    = category?.color || "#f4f4f4";
 
   return (
     <div style={{
@@ -29,7 +29,7 @@ export function ActivityGoalCard({ goal, category, doneSecs }) {
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
           <div style={{ width:10, height:10, borderRadius:"50%", background:color, flexShrink:0 }} />
-          <span style={{ fontSize:13, fontWeight:700, color:"#E2E8F0" }}>{category?.name || "Unknown"}</span>
+          <span style={{ fontSize:14, fontWeight:700, color:"#f4f4f4" }}>{category?.name || "Unknown"}</span>
         </div>
         <div style={{ display:"flex", alignItems:"center", gap:8 }}>
           {/* Active days */}
@@ -38,10 +38,10 @@ export function ActivityGoalCard({ goal, category, doneSecs }) {
               const active = (goal.days || [0,1,2,3,4,5,6]).includes(i);
               return (
                 <span key={i} style={{
-                  fontSize:9, fontWeight:700, width:18, height:18,
-                  borderRadius:4, display:"flex", alignItems:"center", justifyContent:"center",
+                  fontSize:10.5, fontWeight:700, width:22, height:22,
+                  borderRadius:5, display:"flex", alignItems:"center", justifyContent:"center",
                   background: active ? `${color}25` : "rgba(255,255,255,0.03)",
-                  color:      active ? color : "#334155",
+                  color:      active ? color : "#404040",
                 }}>
                   {d}
                 </span>
@@ -50,14 +50,14 @@ export function ActivityGoalCard({ goal, category, doneSecs }) {
           </div>
           {/* Reminder time */}
           {goal.reminderTime && (
-            <span style={{ fontSize:10, color:"#475569", display:"flex", alignItems:"center", gap:3 }}>
-              <Clock size={10} /> {goal.reminderTime}
+            <span className="mono-num" style={{ fontSize:11.5, color:"#727272", display:"flex", alignItems:"center", gap:3 }}>
+              <Clock size={11} /> {goal.reminderTime}
             </span>
           )}
           {/* Status icon */}
           {done
             ? <CheckCircle size={16} color={color} />
-            : <AlertCircle size={16} color="#FCA5A5" />
+            : <AlertCircle size={16} color="#d4d4d4" />
           }
         </div>
       </div>
@@ -75,10 +75,10 @@ export function ActivityGoalCard({ goal, category, doneSecs }) {
 
       {/* Stats row */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-        <span style={{ fontSize:11, color:"#64748B" }}>
+        <span className="mono-num" style={{ fontSize:12.5, color:"#a2a2a2" }}>
           {fmtDuration(doneSecs)} / {fmtDuration(goal.targetSeconds)}
         </span>
-        <span style={{ fontSize:11, fontWeight:700, color: done ? color : "#FCA5A5" }}>
+        <span className="mono-num" style={{ fontSize:12.5, fontWeight:700, color: done ? color : "#d4d4d4" }}>
           {done ? "✓ COMPLETE" : `${remaining > 0 ? fmtDuration(remaining) + " left" : "0m left"} · ${pct}%`}
         </span>
       </div>

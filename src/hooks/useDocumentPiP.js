@@ -52,7 +52,7 @@ export function useDocumentPiP() {
       const pip = await window.documentPictureInPicture.requestWindow({ width, height });
       copyStyles(pip.document);
       pip.document.body.style.margin = "0";
-      pip.document.body.style.background = "#0B1220";
+      pip.document.body.style.background = "#121212";
       pip.document.title = "DevTrack Timer";
 
       pip.addEventListener("pagehide", () => {
@@ -74,7 +74,7 @@ export function useDocumentPiP() {
 
     popup.document.title = "DevTrack Timer";
     popup.document.body.style.margin = "0";
-    popup.document.body.style.background = "#0B1220";
+    popup.document.body.style.background = "#121212";
     copyStyles(popup.document);
 
     const closeCheck = setInterval(() => {

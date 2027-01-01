@@ -54,7 +54,7 @@ export function LinkCard({ item, onDelete }) {
               style={{ display: "block" }}
             />
           ) : (
-            <Link2 size={16} color="#64748B" />
+            <Link2 size={16} color="#727272" />
           )}
         </div>
 
@@ -75,7 +75,7 @@ export function LinkCard({ item, onDelete }) {
           <div
             style={{
               fontSize: 10,
-              color: "#64748B",
+              color: "#727272",
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
@@ -92,7 +92,7 @@ export function LinkCard({ item, onDelete }) {
             background: "transparent",
             border: "none",
             cursor: "pointer",
-            color: "#475569",
+            color: "#535353",
             padding: 4,
             flexShrink: 0,
           }}
@@ -102,7 +102,7 @@ export function LinkCard({ item, onDelete }) {
       </div>
 
       {item.description && (
-        <div style={{ fontSize: 12, color: "#94A3B8", lineHeight: 1.5, flex: 1 }}>
+        <div style={{ fontSize: 12, color: "#a2a2a2", lineHeight: 1.5, flex: 1 }}>
           {item.description}
         </div>
       )}
@@ -118,7 +118,7 @@ export function LinkCard({ item, onDelete }) {
           gap: 6,
           fontSize: 11,
           fontWeight: 700,
-          color: "#93C5FD",
+          color: "#d4d4d4",
           textDecoration: "none",
         }}
       >

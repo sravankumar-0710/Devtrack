@@ -64,7 +64,7 @@ export function useActivityGoalNotifications(activityGoals, entries, categories)
         const remaining = goal.targetSeconds - doneSecs;
 
         try {
-          new Notification("DevTrack Reminder 🎯", {
+          new Notification("DevTrack Reminder", {
             body: `"${cat?.name || "Activity"}" goal not yet done — ${fmtDuration(remaining)} remaining (target: ${fmtDuration(goal.targetSeconds)})`,
             icon: "/favicon.ico",
             tag:  fireKey, // prevents duplicate OS notifications

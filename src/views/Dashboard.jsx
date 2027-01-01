@@ -4,11 +4,17 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import {
-  Clock, Calendar, Flame, Zap, Trash2, Compass,
-  BookOpen, Code2, Brain, Wrench, CalendarDays, CheckCircle2, Circle,
-  Trophy, ClipboardList, Search, X, Award, Target, Play, ArrowRight,
+  Clock, Calendar, Flame, Zap, Compass,
+  CalendarDays, Trophy, Award, Target, Play, ArrowRight,
 } from "lucide-react";
-import { Card }             from "../components/Card";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  CheckListIcon, BookOpen01Icon, SourceCodeIcon, Brain02Icon, Wrench01Icon,
+  Search01Icon, Cancel01Icon, CheckmarkCircle02Icon, CircleIcon, Delete02Icon,
+} from "@hugeicons/core-free-icons";
+import MagicBento           from "../components/MagicBento";
+import AnimatedList         from "../components/AnimatedList";
+import CountUp              from "../components/CountUp";
 import { ActivityGoalCard } from "../components/ActivityGoalCard";
 import {
   fmtDuration, fmtH, today,
@@ -18,8 +24,6 @@ import {
   getTodayPlan, yearProgress, todayDayNum, PLAN_365, dateForDay, joinField, stageLabel, DSA_YEAR_TARGET, getPlanStartDate,
 } from "../data/curriculum365";
 import { classifyDsaTopic } from "../data/dsaTopicGuide";
-
-const DIFFICULTY_COLORS = { Easy: "#6EE7B7", Medium: "#FCD34D", Hard: "#FCA5A5", Mixed: "#C4B5FD" };
 
 // Map the 4 legacy track keys (kept for Firebase-state backward-compat) onto syllabus fields.
 const TRACK_FIELD = { t1: "learn", t2: "practice", t3: "dsaTopic", t4: "project" };
@@ -38,9 +42,9 @@ function getGreeting() {
 function DurationTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background: "#1E293B", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontFamily: "inherit" }}>
-      <div style={{ color: "#94A3B8", marginBottom: 4 }}>{label}</div>
-      <div style={{ color: "#6EE7B7", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
+    <div style={{ background: "#191919", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, padding: "8px 12px", fontSize: 12, fontFamily: "inherit", boxShadow: "0 12px 28px rgba(0,0,0,0.5)" }}>
+      <div style={{ color: "rgba(244, 244, 244,0.6)", marginBottom: 4 }}>{label}</div>
+      <div style={{ color: "#f4f4f4", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
     </div>
   );
 }
@@ -48,12 +52,14 @@ function DurationTooltip({ active, payload, label }) {
 function CatTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background: "#1E293B", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontFamily: "inherit" }}>
-      <div style={{ color: "#94A3B8", marginBottom: 4 }}>{payload[0].name}</div>
-      <div style={{ color: payload[0].payload.color, fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
+    <div style={{ background: "#191919", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, padding: "8px 12px", fontSize: 12, fontFamily: "inherit", boxShadow: "0 12px 28px rgba(0,0,0,0.5)" }}>
+      <div style={{ color: "rgba(244, 244, 244,0.6)", marginBottom: 4 }}>{payload[0].name}</div>
+      <div style={{ color: "#f4f4f4", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
     </div>
   );
 }
+
+const BENTO_PIE_COLORS = ["#ffffff", "#d4d4d4", "#a3a3a3", "#737373", "#525252", "#333333"];
 
 /**
  * Dashboard — lean daily command center without duplicate metrics or
@@ -103,161 +109,242 @@ export function Dashboard({
     (g) => g.enabled && (g.days || [0, 1, 2, 3, 4, 5, 6]).includes(todayDay)
   );
 
-  return (
-    <div className="dash-container">
-      {/* ── 1. COMPACT HERO BANNER ──────────────────────────────────────────── */}
-      <HeroBanner
-        mission={mission}
-        sessionsToday={sessionsToday}
-        currentCourse={currentCourse}
-        currentProject={currentProjectTracked}
-        nextCertification={nextCertification}
-        setView={setView}
-      />
+  const peakHours = Math.max(0, ...dailyData.map((d) => d.hours));
 
-      {/* ── 2. FOUR KPI CARDS (SINGLE SOURCE OF TRUTH FOR TOP METRICS) ──────── */}
-      <div className="dash-kpi-grid">
+  const allBentoItems = [
+    {
+      id: "hero",
+      column: "top",
+      colSpan: 4,
+      padding: "26px 30px",
+      content: (
+        <HeroBanner
+          mission={mission}
+          sessionsToday={sessionsToday}
+          currentCourse={currentCourse}
+          currentProject={currentProjectTracked}
+          nextCertification={nextCertification}
+          setView={setView}
+        />
+      ),
+    },
+    {
+      id: "kpi-today",
+      column: "top",
+      colSpan: 1,
+      padding: "20px 22px",
+      content: (
         <KpiCard
           icon={Clock}
-          color="#6EE7B7"
+          color="#f4f4f4"
           badge={`${dailyPct}%`}
-          value={fmtDuration(todaySeconds)}
+          value={<CountUp to={todaySeconds} duration={850} formatter={fmtDuration} />}
           label="TODAY"
           sub={goals.daily ? `Goal ${fmtH(goals.daily)}` : "No daily goal"}
           pct={dailyPct}
         />
+      ),
+    },
+    {
+      id: "kpi-week",
+      column: "top",
+      colSpan: 1,
+      padding: "20px 22px",
+      content: (
         <KpiCard
           icon={Calendar}
-          color="#93C5FD"
+          color="#f4f4f4"
           badge={`${weeklyPct}%`}
-          value={fmtDuration(weekSeconds)}
+          value={<CountUp to={weekSeconds} duration={950} formatter={fmtDuration} />}
           label="THIS WEEK"
           sub={goals.weekly ? `Goal ${fmtH(goals.weekly)}` : "No weekly goal"}
           pct={weeklyPct}
         />
+      ),
+    },
+    {
+      id: "kpi-streak",
+      column: "top",
+      colSpan: 1,
+      padding: "20px 22px",
+      content: (
         <KpiCard
           icon={Flame}
-          color="#FCD34D"
+          color="#f4f4f4"
           badge={`${sessionsToday} today`}
-          value={`${streak}d`}
+          value={<CountUp to={streak} duration={750} suffix="d" />}
           label="STREAK"
           sub={streak > 0 ? "Consecutive days active" : "Log a session to start"}
           pct={streak > 0 ? Math.min(100, streak * 10) : 0}
         />
+      ),
+    },
+    {
+      id: "kpi-days",
+      column: "top",
+      colSpan: 1,
+      padding: "20px 22px",
+      content: (
         <KpiCard
           icon={Zap}
-          color="#C4B5FD"
+          color="#f4f4f4"
           badge={missedCount > 0 ? `${missedCount} missed` : "On track"}
-          badgeColor={missedCount > 0 ? "#FCA5A5" : "#6EE7B7"}
-          value={`${completedDays}`}
+          badgeColor={missedCount > 0 ? "#fca5a5" : "#e5e5e5"}
+          badgeAlert={missedCount > 0}
+          value={<CountUp to={completedDays} duration={900} />}
           label="DAYS DONE"
           sub={`${completedDays} of 365 completed`}
           pct={planPct}
         />
-      </div>
-
-      {/* ── 3. MAIN WORKSPACE GRID (LEFT: PLAN + CLIPBOARD, RIGHT: CHARTS) ─── */}
-      <div className="dash-main-grid">
-        <div className="dash-col-stack">
-          <DailyPlanStrip
-            markDayComplete={markDayComplete}
-            isDayComplete={isDayComplete}
-            toggleTrackComplete={toggleTrackComplete}
-            isTrackComplete={isTrackComplete}
-            setView={setView}
-          />
-          <TaskClipboard
-            isTrackComplete={isTrackComplete}
-            toggleTrackComplete={toggleTrackComplete}
-          />
-        </div>
-
-        <div className="dash-col-stack">
-          <Card>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <SectionLabel style={{ marginBottom: 0 }}>THIS WEEK</SectionLabel>
-              {setView && (
-                <button onClick={() => setView("reports")} className="dash-inline-link">
-                  Reports <ArrowRight size={11} />
-                </button>
-              )}
+      ),
+    },
+    {
+      id: "today-plan",
+      column: "left",
+      padding: "24px",
+      content: (
+        <DailyPlanStrip
+          markDayComplete={markDayComplete}
+          isDayComplete={isDayComplete}
+          toggleTrackComplete={toggleTrackComplete}
+          isTrackComplete={isTrackComplete}
+          setView={setView}
+        />
+      ),
+    },
+    ...(todayGoals.length > 0 ? [{
+      id: "activity-goals",
+      column: "left",
+      padding: "24px",
+      content: (() => {
+        const doneCount = todayGoals.filter((g) => {
+          const done = entries.filter((e) => e.date === todayStr && e.categoryId === g.categoryId).reduce((a, b) => a + b.duration, 0);
+          return done >= g.targetSeconds;
+        }).length;
+        const allDone = doneCount === todayGoals.length;
+        return (
+          <>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+              <SectionLabel style={{ marginBottom: 0 }}>TODAY'S ACTIVITY GOALS</SectionLabel>
+              <span style={{ fontSize: 12, fontWeight: 700, color: allDone ? "#ffffff" : "var(--red-soft)" }}>
+                {doneCount} / {todayGoals.length} complete
+              </span>
             </div>
-            <ResponsiveContainer width="100%" height={190}>
-              <BarChart data={dailyData} barSize={24}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis dataKey="day" tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} />
-                <YAxis
-                  tick={{ fill: "#64748B", fontSize: 10 }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={34}
-                  tickFormatter={(v) => (v < 1 ? `${Math.round(v * 60)}m` : `${v}h`)}
-                />
-                <Tooltip content={<DurationTooltip />} />
-                <Bar dataKey="hours" fill="#6EE7B7" radius={[4, 4, 0, 0]} fillOpacity={0.85} />
-              </BarChart>
-            </ResponsiveContainer>
-          </Card>
-
-          <Card>
-            <SectionLabel>BY CATEGORY</SectionLabel>
-            <ResponsiveContainer width="100%" height={180}>
-              <PieChart>
-                <Pie data={catData} dataKey="value" cx="50%" cy="50%" innerRadius={46} outerRadius={72} paddingAngle={3}>
-                  {catData.map((entry) => <Cell key={entry.name} fill={entry.color} fillOpacity={0.85} />)}
-                </Pie>
-                <Tooltip content={<CatTooltip />} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 6 }}>
-              {catData.slice(0, 6).map((c) => (
-                <span key={c.name} style={{ fontSize: 10, color: "#94A3B8", display: "flex", alignItems: "center", gap: 5 }}>
-                  <span style={{ width: 6, height: 6, borderRadius: "50%", background: c.color, display: "inline-block" }} />
-                  {c.name}
-                </span>
-              ))}
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {todayGoals.map((goal) => {
+                const cat = categories.find((c) => c.id === goal.categoryId);
+                const doneSecs = entries.filter((e) => e.date === todayStr && e.categoryId === goal.categoryId).reduce((a, b) => a + b.duration, 0);
+                return <ActivityGoalCard key={goal.id} goal={goal} category={cat} doneSecs={doneSecs} />;
+              })}
             </div>
-          </Card>
-
-          <LastSevenDaysCard engineState={engineState} setView={setView} />
-          <ReadinessSummaryCard
-            dsaSolved={dsaSolved}
-            githubCommits={githubCommits}
-            missedDays={missedDays}
-            missedCount={missedCount}
-            readiness={readiness}
-          />
-        </div>
-      </div>
-
-      {/* ── 4. BOTTOM ROW: ACTIVITY GOALS (IF ANY) + RECENT SESSIONS ────────── */}
-      <div className={todayGoals.length > 0 ? "dash-two-col" : undefined}>
-        {todayGoals.length > 0 && (() => {
-          const doneCount = todayGoals.filter((g) => {
-            const done = entries.filter((e) => e.date === todayStr && e.categoryId === g.categoryId).reduce((a, b) => a + b.duration, 0);
-            return done >= g.targetSeconds;
-          }).length;
-          const allDone = doneCount === todayGoals.length;
-          return (
-            <Card>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-                <SectionLabel style={{ marginBottom: 0 }}>TODAY'S ACTIVITY GOALS</SectionLabel>
-                <span style={{ fontSize: 11, fontWeight: 700, color: allDone ? "#6EE7B7" : "#FCA5A5" }}>
-                  {doneCount} / {todayGoals.length} complete
-                </span>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {todayGoals.map((goal) => {
-                  const cat = categories.find((c) => c.id === goal.categoryId);
-                  const doneSecs = entries.filter((e) => e.date === todayStr && e.categoryId === goal.categoryId).reduce((a, b) => a + b.duration, 0);
-                  return <ActivityGoalCard key={goal.id} goal={goal} category={cat} doneSecs={doneSecs} />;
-                })}
-              </div>
-            </Card>
-          );
-        })()}
-
-        <Card>
+          </>
+        );
+      })(),
+    }] : []),
+    {
+      id: "task-clipboard",
+      column: "left",
+      padding: "24px",
+      content: (
+        <TaskClipboard
+          isTrackComplete={isTrackComplete}
+          toggleTrackComplete={toggleTrackComplete}
+        />
+      ),
+    },
+    {
+      id: "last-7-days",
+      column: "left",
+      padding: "24px",
+      content: <LastSevenDaysCard engineState={engineState} setView={setView} />,
+    },
+    {
+      id: "chart-week",
+      column: "right",
+      padding: "24px",
+      content: (
+        <>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+            <SectionLabel style={{ marginBottom: 0 }}>THIS WEEK</SectionLabel>
+            {setView && (
+              <button onClick={() => setView("reports")} className="dash-inline-link">
+                Reports <ArrowRight size={11} />
+              </button>
+            )}
+          </div>
+          <ResponsiveContainer width="100%" height={210}>
+            <BarChart data={dailyData} barSize={24}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+              <XAxis dataKey="day" tick={{ fill: "rgba(244, 244, 244,0.5)", fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis
+                tick={{ fill: "rgba(244, 244, 244,0.5)", fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+                width={36}
+                tickFormatter={(v) => (v < 1 ? `${Math.round(v * 60)}m` : `${v}h`)}
+              />
+              <Tooltip content={<DurationTooltip />} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
+              <Bar dataKey="hours" radius={[4, 4, 2, 2]}>
+                {dailyData.map((entry) => (
+                  <Cell
+                    key={entry.day}
+                    fill={entry.hours === peakHours && peakHours > 0 ? "#dc2626" : "rgba(153, 27, 27, 0.42)"}
+                  />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </>
+      ),
+    },
+    {
+      id: "chart-category",
+      column: "right",
+      padding: "24px",
+      content: (
+        <>
+          <SectionLabel>BY CATEGORY</SectionLabel>
+          <ResponsiveContainer width="100%" height={195}>
+            <PieChart>
+              <Pie data={catData} dataKey="value" cx="50%" cy="50%" innerRadius={48} outerRadius={74} paddingAngle={3} stroke="none">
+                {catData.map((entry, idx) => (
+                  <Cell key={entry.name} fill={BENTO_PIE_COLORS[idx % BENTO_PIE_COLORS.length]} fillOpacity={0.9} />
+                ))}
+              </Pie>
+              <Tooltip content={<CatTooltip />} />
+            </PieChart>
+          </ResponsiveContainer>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 6 }}>
+            {catData.slice(0, 6).map((c, idx) => (
+              <span key={c.name} style={{ fontSize: 11.5, color: "rgba(244, 244, 244,0.65)", display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ width: 7, height: 7, borderRadius: "50%", background: BENTO_PIE_COLORS[idx % BENTO_PIE_COLORS.length], display: "inline-block" }} />
+                {c.name}
+              </span>
+            ))}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "readiness",
+      column: "right",
+      padding: "24px",
+      content: (
+        <ReadinessSummaryCard
+          dsaSolved={dsaSolved}
+          githubCommits={githubCommits}
+          missedDays={missedDays}
+          missedCount={missedCount}
+          readiness={readiness}
+        />
+      ),
+    },
+    {
+      id: "recent-sessions",
+      column: "right",
+      padding: "24px",
+      content: (
+        <>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
             <SectionLabel style={{ marginBottom: 0 }}>RECENT SESSIONS</SectionLabel>
             {setView && (
@@ -266,16 +353,49 @@ export function Dashboard({
               </button>
             )}
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            {recentEntries.length === 0 && (
-              <span style={{ fontSize: 12, color: "#475569" }}>No sessions yet — start tracking in Timer.</span>
-            )}
-            {recentEntries.map((e) => (
-              <SessionRow key={e.id} e={e} categories={categories} projects={projects} deleteEntry={deleteEntry} />
-            ))}
-          </div>
-        </Card>
-      </div>
+          {recentEntries.length === 0 ? (
+            <span style={{ fontSize: 13, color: "rgba(244, 244, 244,0.4)" }}>No sessions yet — start tracking in Timer.</span>
+          ) : (
+            <AnimatedList
+              items={recentEntries}
+              width="100%"
+              maxHeight={248}
+              gap={6}
+              radius={12}
+              animation="pop"
+              stagger={0.025}
+              animateOnce
+              frame={false}
+              theme="dark"
+              renderItem={(e) => (
+                <SessionRow e={e} categories={categories} projects={projects} deleteEntry={deleteEntry} />
+              )}
+            />
+          )}
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <div className="dash-container">
+      {/* ── SINGLE UNIFIED MAGIC BENTO FIELD ACROSS ENTIRE DASHBOARD ────────── */}
+      <MagicBento
+        items={allBentoItems}
+        columns={4}
+        splitColumns
+        autoHeight
+        gap={18}
+        radius={20}
+        theme="dark"
+        glowColor="#ffffff"
+        enableBorderGlow
+        enableSpotlight
+        spotlightRadius={120}
+        clickEffect={false}
+        clickWaveDuration={1.75}
+        intro
+      />
     </div>
   );
 }
@@ -287,64 +407,58 @@ function HeroBanner({ mission, sessionsToday, currentCourse, currentProject, nex
   const yp   = Math.round(yearProgress() * 100);
 
   return (
-    <Card style={{
-      padding: "22px 26px",
-      background: "linear-gradient(135deg, rgba(110,231,183,0.06), rgba(59,130,246,0.04))",
-      border: "1px solid rgba(255,255,255,0.08)",
-    }}>
-      <div className="dash-hero-grid">
-        <div style={{ minWidth: 0 }}>
-          <span style={{
-            display: "inline-flex", alignItems: "center", gap: 6,
-            fontSize: 10, fontWeight: 700, letterSpacing: "0.06em",
-            color: "#6EE7B7", background: "rgba(110,231,183,0.1)",
-            border: "1px solid rgba(110,231,183,0.24)",
-            padding: "4px 10px", borderRadius: 20, marginBottom: 12,
-          }}>
-            <Compass size={11} />
-            {plan ? `DAY ${plan.day} OF 365 · ${yp}% YEAR` : "DEVTRACK"}
-          </span>
+    <div className="dash-hero-grid">
+      <div style={{ minWidth: 0 }}>
+        <span style={{
+          display: "inline-flex", alignItems: "center", gap: 6,
+          fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em",
+          color: "var(--red-rose)", background: "rgba(59, 10, 10, 0.5)",
+          border: "1px solid rgba(153, 27, 27, 0.55)",
+          padding: "4px 10px", borderRadius: 20, marginBottom: 12,
+        }}>
+          <Compass size={11} />
+          {plan ? `DAY ${plan.day} OF 365 · ${yp}% YEAR` : "DEVTRACK"}
+        </span>
 
-          <h2 style={{ fontSize: 25, fontWeight: 700, color: "#fff", margin: "0 0 6px", lineHeight: 1.2 }}>
-            {getGreeting()}.
-          </h2>
-          <p style={{ fontSize: 12.5, color: "#94A3B8", margin: "0 0 18px", lineHeight: 1.5 }}>
-            {mission?.statement || "Become an AI / Software Engineer in ~1 year."} · {sessionsToday} session{sessionsToday === 1 ? "" : "s"} logged today
-          </p>
+        <h2 style={{ fontSize: 28, fontWeight: 700, color: "#f4f4f4", margin: "0 0 8px", lineHeight: 1.2 }}>
+          {getGreeting()}.
+        </h2>
+        <p style={{ fontSize: 13.5, color: "rgba(244, 244, 244,0.62)", margin: "0 0 20px", lineHeight: 1.6 }}>
+          {mission?.statement || "Become an AI / Software Engineer in ~1 year."} · {sessionsToday} session{sessionsToday === 1 ? "" : "s"} logged today
+        </p>
 
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-            <button onClick={() => setView?.("timer")} className="btn-accent">
-              <Play size={13} fill="#000" /> Start Timer
-            </button>
-            <button onClick={() => setView?.("today")} className="btn-surface">
-              <CalendarDays size={13} /> Today's Plan
-            </button>
-          </div>
-        </div>
-
-        {/* Compact Focus Snapshot — only active, editable collections */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8 }}>
-          <FocusStrip
-            label="CURRENT COURSE"
-            value={currentCourse?.item || "Not set"}
-            sub={currentCourse?.status}
-            onClick={() => setView?.("roadmap")}
-          />
-          <FocusStrip
-            label="TOP PROJECT"
-            value={currentProject?.name || "Not set"}
-            sub={currentProject?.seconds ? `${fmtDuration(currentProject.seconds)} logged` : undefined}
-            onClick={() => setView?.("projects")}
-          />
-          <FocusStrip
-            label="NEXT CERTIFICATION"
-            value={nextCertification?.certificate || "None queued"}
-            sub={nextCertification?.provider}
-            onClick={() => setView?.("certifications")}
-          />
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+          <button onClick={() => setView?.("timer")} className="btn-accent">
+            <Play size={13} fill="#111111" /> Start Timer
+          </button>
+          <button onClick={() => setView?.("today")} className="btn-surface">
+            <CalendarDays size={13} /> Today's Plan
+          </button>
         </div>
       </div>
-    </Card>
+
+      {/* Compact Focus Snapshot — only active, editable collections */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8 }}>
+        <FocusStrip
+          label="CURRENT COURSE"
+          value={currentCourse?.item || "Not set"}
+          sub={currentCourse?.status}
+          onClick={() => setView?.("roadmap")}
+        />
+        <FocusStrip
+          label="TOP PROJECT"
+          value={currentProject?.name || "Not set"}
+          sub={currentProject?.seconds ? `${fmtDuration(currentProject.seconds)} logged` : undefined}
+          onClick={() => setView?.("projects")}
+        />
+        <FocusStrip
+          label="NEXT CERTIFICATION"
+          value={nextCertification?.certificate || "None queued"}
+          sub={nextCertification?.provider}
+          onClick={() => setView?.("certifications")}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -355,22 +469,22 @@ function FocusStrip({ label, value, sub, onClick }) {
       style={{
         width: "100%", textAlign: "left", cursor: "pointer", fontFamily: "inherit",
         display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
-        background: "rgba(255,255,255,0.03)",
-        border: "1px solid rgba(255,255,255,0.06)",
-        borderRadius: 10, padding: "10px 14px",
+        background: "rgba(255,255,255,0.032)",
+        border: "1px solid transparent",
+        borderRadius: 12, padding: "12px 16px",
         transition: "border-color 0.15s ease, background 0.15s ease",
       }}
     >
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", color: "#64748B", marginBottom: 2 }}>
+        <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.08em", color: "#727272", marginBottom: 3 }}>
           {label}
         </div>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {value}
         </div>
       </div>
       {sub && (
-        <span style={{ fontSize: 10, color: "#94A3B8", flexShrink: 0, whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: 11.5, color: "#a1a1a1", flexShrink: 0, whiteSpace: "nowrap" }}>
           {sub}
         </span>
       )}
@@ -380,32 +494,45 @@ function FocusStrip({ label, value, sub, onClick }) {
 
 // ─── KPI CARD ─────────────────────────────────────────────────────────────────
 
-function KpiCard({ icon: Icon, color, badge, badgeColor, value, label, sub, pct = 0 }) {
+function KpiCard({ icon: Icon, color, badge, badgeColor, badgeAlert = false, value, label, sub, pct = 0 }) {
   const pillColor = badgeColor || color;
   return (
     <div style={{
-      background: "linear-gradient(135deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))",
-      border: "1px solid rgba(255,255,255,0.08)",
-      borderRadius: 12,
-      padding: "16px 18px",
+      position: "relative",
       display: "flex",
       flexDirection: "column",
-      gap: 12,
+      gap: 14,
+      flex: 1,
     }}>
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          top: -20,
+          left: "18%",
+          right: "18%",
+          height: 1,
+          background: "linear-gradient(90deg, transparent, rgba(153, 27, 27, 0.65), transparent)",
+          pointerEvents: "none",
+        }}
+      />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div style={{
-          width: 34, height: 34, borderRadius: 9,
-          background: `${color}18`,
+          width: 34, height: 34, borderRadius: 10,
+          background: "rgba(255,255,255,0.05)",
+          border: "1px solid rgba(127, 29, 29, 0.32)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
           <Icon size={16} color={color} />
         </div>
         {badge && (
           <span style={{
-            fontSize: 10, fontWeight: 700,
-            color: pillColor, background: `${pillColor}16`,
-            border: `1px solid ${pillColor}33`,
-            padding: "2px 8px", borderRadius: 999,
+            fontSize: 10.5, fontWeight: 700,
+            color: pillColor,
+            background: badgeAlert ? "var(--red-deep)" : "rgba(255,255,255,0.06)",
+            border: badgeAlert ? "1px solid var(--red-crimson)" : "1px solid rgba(255,255,255,0.09)",
+            padding: "2px 9px", borderRadius: 999,
             whiteSpace: "nowrap",
           }}>
             {badge}
@@ -414,16 +541,16 @@ function KpiCard({ icon: Icon, color, badge, badgeColor, value, label, sub, pct 
       </div>
 
       <div>
-        <div style={{ fontSize: 24, fontWeight: 700, color: "#fff", lineHeight: 1.1 }}>{value}</div>
-        <div style={{ fontSize: 10, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.06em", marginTop: 4 }}>{label}</div>
-        {sub && <div style={{ fontSize: 10, color: "#64748B", marginTop: 2 }}>{sub}</div>}
+        <div className="mono-num" style={{ fontSize: 27, fontWeight: 700, color: "#f4f4f4", lineHeight: 1.1 }}>{value}</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(244, 244, 244,0.58)", letterSpacing: "0.06em", marginTop: 6 }}>{label}</div>
+        {sub && <div style={{ fontSize: 12, color: "rgba(244, 244, 244,0.4)", marginTop: 3 }}>{sub}</div>}
       </div>
 
-      <div style={{ height: 4, borderRadius: 4, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
+      <div style={{ height: 4, borderRadius: 4, background: "rgba(255,255,255,0.07)", overflow: "hidden", marginTop: "auto" }}>
         <div style={{
           width: `${Math.min(100, Math.max(0, pct))}%`,
           height: "100%",
-          background: color,
+          background: "linear-gradient(90deg, var(--red-deep), var(--red-oxblood), var(--red-core), var(--red-bright))",
           borderRadius: 4,
           transition: "width 0.4s ease",
         }} />
@@ -450,55 +577,52 @@ function SessionRow({ e, categories, projects, deleteEntry }) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => { setHovered(false); setConfirming(false); }}
       style={{
-        display: "flex", alignItems: "center", gap: 10, padding: "8px 10px",
-        borderRadius: 8,
-        background: hovered ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.02)",
-        transition: "background 0.15s",
+        display: "flex", alignItems: "center", gap: 12, width: "100%", minWidth: 0,
       }}
     >
-      <div style={{ width: 8, height: 8, borderRadius: "50%", background: cat?.color || "#475569", flexShrink: 0 }} />
-      <span style={{ fontSize: 12, color: "#CBD5E1", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+      <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#a2a2a2", flexShrink: 0 }} />
+      <span style={{ fontSize: 13.5, color: "#f4f4f4", fontWeight: 500, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {cat?.name || "Unknown"}
       </span>
       {proj && (
-        <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: `${proj.color}20`, color: proj.color, fontWeight: 700, flexShrink: 0 }}>
+        <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 10, background: "rgba(255,255,255,0.08)", color: "#d4d4d4", fontWeight: 600, flexShrink: 0 }}>
           {proj.name}
         </span>
       )}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1, flexShrink: 0 }}>
-        <span style={{ fontSize: 10, color: "#64748B" }}>{e.date}</span>
-        {addedAt && <span style={{ fontSize: 9, color: "#475569", fontWeight: 700 }}>{addedAt}</span>}
+        <span className="mono-num" style={{ fontSize: 11.5, color: "rgba(244, 244, 244,0.62)" }}>{e.date}</span>
+        {addedAt && <span className="mono-num" style={{ fontSize: 10.5, color: "rgba(244, 244, 244,0.4)", fontWeight: 600 }}>{addedAt}</span>}
       </div>
-      <span style={{ fontSize: 12, fontWeight: 700, color: "#fff", minWidth: 46, textAlign: "right", flexShrink: 0 }}>
+      <span className="mono-num" style={{ fontSize: 13.5, fontWeight: 700, color: "#f4f4f4", minWidth: 56, textAlign: "right", flexShrink: 0 }}>
         {fmtDuration(e.duration)}
       </span>
 
       {hovered && !confirming && (
         <button
-          onClick={() => setConfirming(true)}
+          onClick={(ev) => { ev.stopPropagation(); setConfirming(true); }}
           title="Delete session"
           style={{
             background: "transparent", border: "none", cursor: "pointer",
-            color: "#64748B", padding: "2px 4px", borderRadius: 4,
+            color: "rgba(244, 244, 244,0.5)", padding: "2px 4px", borderRadius: 4,
             display: "flex", alignItems: "center", flexShrink: 0,
           }}
         >
-          <Trash2 size={13} />
+          <HugeiconsIcon icon={Delete02Icon} size={14} strokeWidth={1.8} />
         </button>
       )}
 
       {confirming && (
-        <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
-          <span style={{ fontSize: 10, color: "#FCA5A5", fontWeight: 700 }}>DELETE?</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }} onClick={(ev) => ev.stopPropagation()}>
+          <span style={{ fontSize: 10, color: "#d4d4d4", fontWeight: 700 }}>DELETE?</span>
           <button
-            onClick={() => deleteEntry?.(e.id)}
-            style={{ fontSize: 10, fontWeight: 700, fontFamily: "inherit", padding: "2px 7px", borderRadius: 4, border: "1px solid rgba(252,165,165,0.4)", background: "rgba(252,165,165,0.12)", color: "#FCA5A5", cursor: "pointer" }}
+            onClick={(ev) => { ev.stopPropagation(); deleteEntry?.(e.id); }}
+            style={{ fontSize: 10, fontWeight: 700, fontFamily: "inherit", padding: "2px 7px", borderRadius: 4, border: "1px solid rgba(244, 244, 244,0.4)", background: "rgba(244, 244, 244,0.12)", color: "#d4d4d4", cursor: "pointer" }}
           >
             YES
           </button>
           <button
-            onClick={() => setConfirming(false)}
-            style={{ fontSize: 10, fontWeight: 700, fontFamily: "inherit", padding: "2px 7px", borderRadius: 4, border: "1px solid rgba(100,116,139,0.3)", background: "rgba(100,116,139,0.1)", color: "#94A3B8", cursor: "pointer" }}
+            onClick={(ev) => { ev.stopPropagation(); setConfirming(false); }}
+            style={{ fontSize: 10, fontWeight: 700, fontFamily: "inherit", padding: "2px 7px", borderRadius: 4, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.06)", color: "#d4d4d4", cursor: "pointer" }}
           >
             NO
           </button>
@@ -522,36 +646,36 @@ function DailyPlanStrip({ markDayComplete, isDayComplete, toggleTrackComplete, i
 
   const dsaResolved = (plan.dsaTopic || []).map(classifyDsaTopic).filter(Boolean);
   const tracks = [
-    { key: "t1", icon: <BookOpen size={13} color="#93C5FD" />, label: "LEARN",    content: trackContent(plan, "t1"), color: "#93C5FD", time: plan.dayType === "sunday" ? "90m" : "60m" },
-    { key: "t2", icon: <Code2    size={13} color="#6EE7B7" />, label: "PRACTICE", content: trackContent(plan, "t2"), color: "#6EE7B7", time: plan.dayType === "sunday" ? "75m" : "45m" },
+    { key: "t1", icon: <HugeiconsIcon icon={BookOpen01Icon} size={14} color="#d4d4d4" strokeWidth={1.8} />, label: "LEARN",    content: trackContent(plan, "t1"), color: "#d4d4d4", time: plan.dayType === "sunday" ? "90m" : "60m" },
+    { key: "t2", icon: <HugeiconsIcon icon={SourceCodeIcon} size={14} color="#f4f4f4" strokeWidth={1.8} />, label: "PRACTICE", content: trackContent(plan, "t2"), color: "#f4f4f4", time: plan.dayType === "sunday" ? "75m" : "45m" },
     {
-      key: "t3", icon: <Brain size={13} color="#FCD34D" />, label: "DSA", content: trackContent(plan, "t3"), color: "#FCD34D",
+      key: "t3", icon: <HugeiconsIcon icon={Brain02Icon} size={14} color="#e4e4e4" strokeWidth={1.8} />, label: "DSA", content: trackContent(plan, "t3"), color: "#e4e4e4",
       time: plan.dayType === "sunday" ? "75m" : "45m",
       badge: dsaResolved[0] && (
         <span style={{
-          fontSize: 8, fontWeight: 700, padding: "1px 5px", borderRadius: 3,
-          color: DIFFICULTY_COLORS[dsaResolved[0].difficulty] || "#94A3B8",
-          background: `${DIFFICULTY_COLORS[dsaResolved[0].difficulty] || "#94A3B8"}1A`,
+          fontSize: 8.5, fontWeight: 700, padding: "1px 5px", borderRadius: 3,
+          color: "#d4d4d4",
+          background: "rgba(255,255,255,0.08)",
         }}>
           {dsaResolved[0].difficulty}
         </span>
       ),
     },
-    { key: "t4", icon: <Wrench size={13} color="#FB923C" />, label: "PROJECT", content: trackContent(plan, "t4"), color: "#FB923C", time: plan.dayType === "sunday" ? "60m" : "30m" },
+    { key: "t4", icon: <HugeiconsIcon icon={Wrench01Icon} size={14} color="#a2a2a2" strokeWidth={1.8} />, label: "PROJECT", content: trackContent(plan, "t4"), color: "#a2a2a2", time: plan.dayType === "sunday" ? "60m" : "30m" },
   ];
 
   return (
-    <Card style={{ background: "linear-gradient(135deg, rgba(110,231,183,0.05), rgba(147,197,253,0.03))" }}>
+    <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <CalendarDays size={15} color="#6EE7B7" />
-          <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.06em" }}>
+          <CalendarDays size={15} color="#f4f4f4" />
+          <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(244, 244, 244,0.62)", letterSpacing: "0.06em" }}>
             TODAY'S PLAN
           </span>
           <span style={{
-            fontSize: 9, fontWeight: 700, padding: "2px 8px", borderRadius: 6,
-            background: plan.dayType === "sunday" ? "rgba(252,211,77,0.12)" : "rgba(147,197,253,0.1)",
-            color: plan.dayType === "sunday" ? "#FCD34D" : "#93C5FD",
+            fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 6,
+            background: "rgba(244, 244, 244,0.08)",
+            color: "#d4d4d4",
           }}>
             {plan.dayType === "sunday" ? "DEEP WORK · 5h" : "STUDY DAY · 3h"}
           </span>
@@ -565,17 +689,17 @@ function DailyPlanStrip({ markDayComplete, isDayComplete, toggleTrackComplete, i
           )}
           {!done ? (
             <button onClick={() => markDayComplete?.(plan.day)} className="btn-accent-soft">
-              <CheckCircle2 size={12} /> Mark Done
+              <HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} strokeWidth={2} /> Mark Done
             </button>
           ) : (
-            <div style={{ display: "flex", alignItems: "center", gap: 5, color: "#6EE7B7", fontSize: 11, fontWeight: 700 }}>
-              <Trophy size={12} /> Complete
+            <div style={{ display: "flex", alignItems: "center", gap: 5, color: "#f4f4f4", fontSize: 12, fontWeight: 700 }}>
+              <Trophy size={13} /> Complete
             </div>
           )}
         </div>
       </div>
 
-      <div style={{ fontSize: 15, fontWeight: 700, color: "#E2E8F0", marginBottom: 12 }}>
+      <div style={{ fontSize: 16, fontWeight: 700, color: "#f4f4f4", marginBottom: 14 }}>
         {plan.focus}
       </div>
 
@@ -593,18 +717,18 @@ function DailyPlanStrip({ markDayComplete, isDayComplete, toggleTrackComplete, i
       {(plan.dsaTarget != null || joinField(plan.certification)) && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {plan.dsaTarget != null && (
-            <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: "#FCD34D", background: "rgba(252,211,77,0.1)", border: "1px solid rgba(252,211,77,0.25)", borderRadius: 8, padding: "5px 10px" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 700, color: "#e4e4e4", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "5px 10px" }}>
               <Target size={12} /> {plan.dsaTarget} DSA today ({plan.dsaRunningTotal}/{plan.dsaYearTotal ?? DSA_YEAR_TARGET})
             </span>
           )}
           {joinField(plan.certification) && (
-            <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: "#C4B5FD", background: "rgba(196,181,253,0.1)", border: "1px solid rgba(196,181,253,0.25)", borderRadius: 8, padding: "5px 10px" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 700, color: "#d4d4d4", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "5px 10px" }}>
               <Award size={12} /> {joinField(plan.certification)}
             </span>
           )}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -613,9 +737,9 @@ function TrackMini({ icon, label, content, color, time, done, onToggle, badge })
     <div
       onClick={onToggle}
       style={{
-        borderRadius: 10, padding: "12px 13px", cursor: "pointer",
-        background: done ? `${color}0D` : "rgba(255,255,255,0.02)",
-        border: `1px solid ${done ? color + "44" : "rgba(255,255,255,0.06)"}`,
+        borderRadius: 12, padding: "15px 16px", cursor: "pointer",
+        background: done ? `${color}0D` : "rgba(255,255,255,0.028)",
+        border: `1px solid ${done ? color + "40" : "transparent"}`,
         transition: "all 0.15s",
         display: "flex", flexDirection: "column", justifyContent: "space-between",
       }}
@@ -624,13 +748,13 @@ function TrackMini({ icon, label, content, color, time, done, onToggle, badge })
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
             {icon}
-            <span style={{ fontSize: 9, fontWeight: 700, color: "#64748B", letterSpacing: "0.05em" }}>{label}</span>
+            <span style={{ fontSize: 9, fontWeight: 700, color: "#727272", letterSpacing: "0.05em" }}>{label}</span>
           </div>
-          {done ? <CheckCircle2 size={14} color={color} /> : <Circle size={14} color="#334155" />}
+          {done ? <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} color={color} strokeWidth={2} /> : <HugeiconsIcon icon={CircleIcon} size={16} color="#3f3f3f" strokeWidth={1.8} />}
         </div>
         <div style={{
-          fontSize: 12, color: done ? "#64748B" : "#CBD5E1", lineHeight: 1.45,
-          textDecoration: done ? "line-through" : "none", marginBottom: 8,
+          fontSize: 13.5, color: done ? "#727272" : "#d4d4d4", lineHeight: 1.55,
+          textDecoration: done ? "line-through" : "none", marginBottom: 10,
         }}>
           {content}
         </div>
@@ -646,10 +770,10 @@ function TrackMini({ icon, label, content, color, time, done, onToggle, badge })
 // ─── TASK CLIPBOARD ───────────────────────────────────────────────────────────
 
 const CLIPBOARD_TRACKS = [
-  { key: "t1", label: "Learn",    icon: <BookOpen size={11} />, color: "#93C5FD" },
-  { key: "t2", label: "Practice", icon: <Code2    size={11} />, color: "#6EE7B7" },
-  { key: "t3", label: "DSA",      icon: <Brain    size={11} />, color: "#FCD34D" },
-  { key: "t4", label: "Project",  icon: <Wrench   size={11} />, color: "#FB923C" },
+  { key: "t1", label: "Learn",    icon: <HugeiconsIcon icon={BookOpen01Icon} size={13} strokeWidth={1.8} />, color: "#d4d4d4" },
+  { key: "t2", label: "Practice", icon: <HugeiconsIcon icon={SourceCodeIcon} size={13} strokeWidth={1.8} />, color: "#f4f4f4" },
+  { key: "t3", label: "DSA",      icon: <HugeiconsIcon icon={Brain02Icon}    size={13} strokeWidth={1.8} />, color: "#e4e4e4" },
+  { key: "t4", label: "Project",  icon: <HugeiconsIcon icon={Wrench01Icon}   size={13} strokeWidth={1.8} />, color: "#a2a2a2" },
 ];
 const UPCOMING_WINDOW_DAYS = 14;
 const PAGE_SIZE = 25;
@@ -687,18 +811,18 @@ function TaskClipboard({ isTrackComplete, toggleTrackComplete }) {
   };
 
   return (
-    <Card>
+    <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <ClipboardList size={15} color="#C4B5FD" />
-          <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.06em" }}>TASK CLIPBOARD</span>
+          <HugeiconsIcon icon={CheckListIcon} size={17} color="#f4f4f4" strokeWidth={1.8} />
+          <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(244, 244, 244,0.62)", letterSpacing: "0.06em" }}>TASK CLIPBOARD</span>
         </div>
 
         <div style={{ display: "flex", gap: 6 }}>
-          <button onClick={() => { setTab("missed"); setLimit(PAGE_SIZE); }} style={clipTabBtn(tab === "missed", "#FCA5A5")}>
+          <button onClick={() => { setTab("missed"); setLimit(PAGE_SIZE); }} style={clipTabBtn(tab === "missed", "#ef4444")}>
             Missed ({missedTotal})
           </button>
-          <button onClick={() => { setTab("upcoming"); setLimit(PAGE_SIZE); }} style={clipTabBtn(tab === "upcoming", "#93C5FD")}>
+          <button onClick={() => { setTab("upcoming"); setLimit(PAGE_SIZE); }} style={clipTabBtn(tab === "upcoming", "#f4f4f4")}>
             Upcoming ({upcomingTotal})
           </button>
         </div>
@@ -706,7 +830,7 @@ function TaskClipboard({ isTrackComplete, toggleTrackComplete }) {
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 12 }}>
         <div className="search-box" style={{ flex: "1 1 180px" }}>
-          <Search size={12} color="#64748B" />
+          <HugeiconsIcon icon={Search01Icon} size={14} color="#727272" strokeWidth={1.8} />
           <input
             value={query}
             onChange={(e) => { setQuery(e.target.value); setLimit(PAGE_SIZE); }}
@@ -714,7 +838,7 @@ function TaskClipboard({ isTrackComplete, toggleTrackComplete }) {
           />
           {query && (
             <button className="btn-icon-ghost" onClick={() => setQuery("")}>
-              <X size={12} />
+              <HugeiconsIcon icon={Cancel01Icon} size={13} strokeWidth={2} />
             </button>
           )}
         </div>
@@ -731,31 +855,42 @@ function TaskClipboard({ isTrackComplete, toggleTrackComplete }) {
         </div>
       </div>
 
-      <div style={{ maxHeight: 340, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, paddingRight: 4 }}>
-        {visible.length === 0 && (
-          <div style={{ fontSize: 12, color: "#475569", padding: "16px 4px", textAlign: "center" }}>
-            {tab === "missed" ? "No missed tasks matching this filter — nice." : "No upcoming tasks matching this filter."}
-          </div>
-        )}
-        {visible.map((task) => (
-          <ClipboardTaskRow
-            key={`${task.day}-${task.key}`}
-            task={task}
-            done={done(task.day, task.key)}
-            onToggle={() => toggleTrackComplete?.(task.day, task.key)}
-          />
-        ))}
-      </div>
+      {visible.length === 0 ? (
+        <div style={{ fontSize: 12.5, color: "rgba(244, 244, 244,0.45)", padding: "18px 4px", textAlign: "center" }}>
+          {tab === "missed" ? "No missed tasks matching this filter — nice." : "No upcoming tasks matching this filter."}
+        </div>
+      ) : (
+        <AnimatedList
+          items={visible.map((task) => ({ ...task, id: `${task.day}-${task.key}` }))}
+          width="100%"
+          maxHeight={470}
+          gap={7}
+          radius={12}
+          animation="pop"
+          stagger={0.02}
+          animateOnce
+          frame={false}
+          theme="dark"
+          onItemSelect={(task) => toggleTrackComplete?.(task.day, task.key)}
+          renderItem={(task) => (
+            <ClipboardTaskRow
+              task={task}
+              done={done(task.day, task.key)}
+              onToggle={() => toggleTrackComplete?.(task.day, task.key)}
+            />
+          )}
+        />
+      )}
 
       {filtered.length > limit && (
         <button
           onClick={() => setLimit((l) => l + PAGE_SIZE)}
-          style={{ ...pillBtn("#C4B5FD"), marginTop: 10, width: "100%", justifyContent: "center" }}
+          style={{ ...pillBtn("#f4f4f4"), marginTop: 10, width: "100%", justifyContent: "center" }}
         >
           Show {Math.min(PAGE_SIZE, filtered.length - limit)} more
         </button>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -777,34 +912,28 @@ function ClipboardTaskRow({ task, done, onToggle }) {
   const dateLabel = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return (
     <div
-      onClick={onToggle}
       title={done ? "Mark this task incomplete" : "Mark this task complete"}
-      style={{
-        display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer",
-        padding: "8px 10px", borderRadius: 8,
-        background: done ? "rgba(110,231,183,0.05)" : "rgba(255,255,255,0.02)",
-        border: done ? "1px solid rgba(110,231,183,0.2)" : "1px solid rgba(255,255,255,0.05)",
-      }}
+      style={{ display: "flex", alignItems: "flex-start", gap: 12, width: "100%", minWidth: 0 }}
     >
       <button
         onClick={(e) => { e.stopPropagation(); onToggle?.(); }}
-        style={{ background: "none", border: "none", cursor: "pointer", padding: 0, marginTop: 1, display: "flex", flexShrink: 0 }}
+        style={{ background: "none", border: "none", cursor: "pointer", padding: 0, marginTop: 2, display: "flex", flexShrink: 0 }}
       >
-        {done ? <CheckCircle2 size={15} color="#6EE7B7" /> : <Circle size={15} color="#475569" />}
+        {done ? <HugeiconsIcon icon={CheckmarkCircle02Icon} size={17} color="#f4f4f4" strokeWidth={2} /> : <HugeiconsIcon icon={CircleIcon} size={17} color="#535353" strokeWidth={1.8} />}
       </button>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 2 }}>
-          <span style={{ fontSize: 10, fontWeight: 700, color: "#64748B" }}>Day {task.day}</span>
-          <span style={{ fontSize: 10, color: "#475569" }}>{dateLabel}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", marginBottom: 3 }}>
+          <span className="mono-num" style={{ fontSize: 11.5, fontWeight: 700, color: "rgba(244, 244, 244,0.65)" }}>Day {task.day}</span>
+          <span className="mono-num" style={{ fontSize: 11.5, color: "rgba(244, 244, 244,0.42)" }}>{dateLabel}</span>
           <span style={{
-            fontSize: 9, fontWeight: 700, color: task.color, background: `${task.color}1A`,
-            padding: "1px 6px", borderRadius: 4, letterSpacing: "0.04em",
+            fontSize: 10, fontWeight: 700, color: task.color, background: `${task.color}1A`,
+            padding: "2px 7px", borderRadius: 4, letterSpacing: "0.04em",
           }}>
             {task.type.toUpperCase()}
           </span>
         </div>
         <div style={{
-          fontSize: 12, color: done ? "#64748B" : "#CBD5E1", lineHeight: 1.4,
+          fontSize: 13.5, color: done ? "rgba(244, 244, 244,0.42)" : "#f4f4f4", lineHeight: 1.5,
           textDecoration: done ? "line-through" : "none",
         }}>
           {task.content}
@@ -827,7 +956,7 @@ function LastSevenDaysCard({ engineState = {}, setView }) {
   }
 
   return (
-    <Card>
+    <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
         <SectionLabel style={{ marginBottom: 0 }}>LAST 7 DAYS</SectionLabel>
         {setView && (
@@ -839,22 +968,22 @@ function LastSevenDaysCard({ engineState = {}, setView }) {
 
       <div style={{ display: "flex", gap: 6 }}>
         {days.map((d) => (
-          <div key={d.key} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
-            <span style={{ fontSize: 9, color: "#64748B", fontWeight: 700 }}>{d.label.toUpperCase()}</span>
+          <div key={d.key} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+            <span style={{ fontSize: 10.5, color: "rgba(244, 244, 244,0.5)", fontWeight: 700 }}>{d.label.toUpperCase()}</span>
             <div style={{
-              width: 32, height: 32, borderRadius: "50%",
+              width: 36, height: 36, borderRadius: "50%",
               display: "flex", alignItems: "center", justifyContent: "center",
-              background: d.done ? "rgba(110,231,183,0.15)" : "rgba(255,255,255,0.03)",
-              border: `1px solid ${d.done ? "#6EE7B744" : "rgba(255,255,255,0.06)"}`,
+              background: d.done ? "rgba(244, 244, 244,0.14)" : "rgba(255,255,255,0.03)",
+              border: `1px solid ${d.done ? "rgba(244, 244, 244,0.35)" : "rgba(255,255,255,0.07)"}`,
             }}>
               {d.done
-                ? <CheckCircle2 size={14} color="#6EE7B7" />
-                : <span style={{ fontSize: 10, color: "#475569" }}>{d.date.getDate()}</span>}
+                ? <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} color="#f4f4f4" strokeWidth={2} />
+                : <span className="mono-num" style={{ fontSize: 11.5, color: "rgba(244, 244, 244,0.55)" }}>{d.date.getDate()}</span>}
             </div>
           </div>
         ))}
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -862,31 +991,32 @@ function LastSevenDaysCard({ engineState = {}, setView }) {
 
 function ReadinessSummaryCard({ dsaSolved, githubCommits, missedDays, missedCount, readiness }) {
   const TRACK_COLORS = {
-    fullstack: "#6EE7B7", dsa: "#FCD34D", coreCS: "#93C5FD", aiml: "#C4B5FD", placement: "#FB923C",
+    fullstack: "#f4f4f4", dsa: "#d4d4d4", coreCS: "#a2a2a2", aiml: "#727272", placement: "#e4e4e4",
   };
   const TRACK_LABELS = {
     fullstack: "Full Stack", dsa: "DSA", coreCS: "Core CS", aiml: "AI/ML", placement: "Placement",
   };
 
   return (
-    <Card>
+    <div>
       <SectionLabel>READINESS &amp; OUTPUT</SectionLabel>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
-        <BigStat value={dsaSolved}     label="DSA SOLVED" sub={`/ ${DSA_YEAR_TARGET}`} color="#FCD34D" />
-        <BigStat value={githubCommits} label="COMMITS"    sub="logged total"           color="#93C5FD" />
+        <BigStat value={<CountUp to={dsaSolved} duration={900} />}     label="DSA SOLVED" sub={`/ ${DSA_YEAR_TARGET}`} color="#ffffff" />
+        <BigStat value={<CountUp to={githubCommits} duration={900} />} label="COMMITS"    sub="logged total"           color="#ffffff" />
       </div>
 
       {missedCount > 0 && (
         <div style={{
           display: "flex", flexDirection: "column", gap: 4,
-          padding: "10px 12px", marginBottom: 16, borderRadius: 8,
-          background: "rgba(252,165,165,0.08)", border: "1px solid rgba(252,165,165,0.25)",
+          padding: "12px 14px", marginBottom: 16, borderRadius: 10,
+          background: "linear-gradient(135deg, rgba(69, 10, 10, 0.45), rgba(127, 29, 29, 0.2))",
+          border: "1px solid rgba(153, 27, 27, 0.5)",
         }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: "#FCA5A5" }}>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--red-rose)" }}>
             {missedCount} missed day{missedCount > 1 ? "s" : ""} — catch up when ready
           </span>
-          <span style={{ fontSize: 10, color: "#94A3B8" }}>
+          <span style={{ fontSize: 11.5, color: "rgba(244, 244, 244,0.55)" }}>
             {missedDays.slice(0, 5).map((d) => `Day ${d.day}`).join(", ")}
             {missedDays.length > 5 ? `, +${missedDays.length - 5} more` : ""}
           </span>
@@ -894,36 +1024,45 @@ function ReadinessSummaryCard({ dsaSolved, githubCommits, missedDays, missedCoun
       )}
 
       {readiness && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
           {Object.entries(TRACK_LABELS).map(([key, label]) => {
             const pct = readiness.byTrack?.[key] || 0;
             return (
               <div key={key}>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
-                  <span style={{ fontSize: 10, color: "#94A3B8" }}>{label}</span>
-                  <span style={{ fontSize: 10, fontWeight: 700, color: TRACK_COLORS[key] }}>{pct}%</span>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                  <span style={{ fontSize: 12, color: "rgba(244, 244, 244,0.75)" }}>{label}</span>
+                  <span className="mono-num" style={{ fontSize: 12, fontWeight: 700, color: TRACK_COLORS[key] }}>{pct}%</span>
                 </div>
-                <div style={{ height: 5, borderRadius: 3, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
-                  <div style={{ width: `${pct}%`, height: "100%", background: TRACK_COLORS[key], borderRadius: 3, transition: "width 0.5s" }} />
+                <div style={{ height: 6, borderRadius: 4, background: "rgba(255,255,255,0.07)", overflow: "hidden" }}>
+                  <div style={{ width: `${pct}%`, height: "100%", background: TRACK_COLORS[key], borderRadius: 4, transition: "width 0.5s" }} />
                 </div>
               </div>
             );
           })}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
 function BigStat({ value, label, sub, color }) {
   return (
     <div style={{
-      textAlign: "center", padding: "12px 8px", borderRadius: 8,
-      background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)",
+      position: "relative",
+      textAlign: "center", padding: "14px 10px", borderRadius: 10,
+      background: "rgba(255,255,255,0.03)", border: "1px solid rgba(127, 29, 29, 0.25)",
+      overflow: "hidden",
     }}>
-      <div style={{ fontSize: 22, fontWeight: 700, color }}>{value}</div>
-      <div style={{ fontSize: 9, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.05em", marginTop: 2 }}>{label}</div>
-      <div style={{ fontSize: 9, color: "#64748B", marginTop: 1 }}>{sub}</div>
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute", top: 0, left: "20%", right: "20%", height: 1,
+          background: "linear-gradient(90deg, transparent, rgba(220, 38, 38, 0.7), transparent)",
+        }}
+      />
+      <div className="mono-num" style={{ fontSize: 25, fontWeight: 700, color }}>{value}</div>
+      <div style={{ fontSize: 11, fontWeight: 700, color: "#a1a1a1", letterSpacing: "0.06em", marginTop: 4 }}>{label}</div>
+      <div style={{ fontSize: 11.5, color: "#727272", marginTop: 2 }}>{sub}</div>
     </div>
   );
 }
@@ -938,7 +1077,7 @@ const pillBtn = (color) => ({
 const clipTabBtn = (active, color) => ({
   background: active ? `${color}1A` : "rgba(255,255,255,0.03)",
   border: active ? `1px solid ${color}55` : "1px solid rgba(255,255,255,0.08)",
-  color: active ? color : "#94A3B8",
+  color: active ? color : "#a1a1a1",
   borderRadius: 8, padding: "6px 11px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
 });
 
@@ -946,6 +1085,6 @@ const clipTypePill = (active, color) => ({
   display: "flex", alignItems: "center", gap: 5,
   background: active ? `${color}1A` : "rgba(255,255,255,0.03)",
   border: active ? `1px solid ${color}55` : "1px solid rgba(255,255,255,0.08)",
-  color: active ? color : "#64748B",
+  color: active ? color : "#727272",
   borderRadius: 8, padding: "5px 9px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
 });

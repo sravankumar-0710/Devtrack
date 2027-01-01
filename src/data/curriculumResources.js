@@ -8,7 +8,7 @@
 export const CURRICULUM_RESOURCES = [
   {
     category: "HTML & CSS",
-    color: "#93C5FD",
+    color: "#bebebe",
     items: [
       { name: "MDN Web Docs", note: "Reference for HTML & CSS syntax and behavior", url: "https://developer.mozilla.org" },
       { name: "freeCodeCamp — Responsive Web Design", note: "Primary certification course for Volume 1", url: "https://www.freecodecamp.org/learn/2022/responsive-web-design/" },
@@ -16,7 +16,7 @@ export const CURRICULUM_RESOURCES = [
   },
   {
     category: "JavaScript",
-    color: "#FCD34D",
+    color: "#d2d2d2",
     items: [
       { name: "JavaScript.info", note: "Deep-dive tutorial for daily Learn sections", url: "https://javascript.info" },
       { name: "MDN JavaScript Reference", note: "Language & API reference", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript" },
@@ -25,7 +25,7 @@ export const CURRICULUM_RESOURCES = [
   },
   {
     category: "DSA",
-    color: "#6EE7B7",
+    color: "#cacaca",
     items: [
       { name: "Hello Algo", note: "Free DSA concepts & visual explanations", url: "https://www.hello-algo.com" },
       { name: "VisuAlgo", note: "Visualize how each data structure/algorithm works", url: "https://visualgo.net" },
@@ -35,14 +35,14 @@ export const CURRICULUM_RESOURCES = [
   },
   {
     category: "Git & GitHub",
-    color: "#C4B5FD",
+    color: "#bdbdbd",
     items: [
       { name: "GitHub Skills", note: "Interactive Git/GitHub courses, incl. GitHub Foundations", url: "https://skills.github.com" },
     ],
   },
   {
     category: "Backend (Volume 4)",
-    color: "#FB923C",
+    color: "#a2a2a2",
     items: [
       { name: "SQLBolt", note: "Interactive SQL lessons", url: "https://sqlbolt.com" },
       { name: "MongoDB University", note: "Free MongoDB courses & certification", url: "https://learn.mongodb.com" },
@@ -54,7 +54,7 @@ export const CURRICULUM_RESOURCES = [
   },
   {
     category: "AI / Machine Learning (Volume 5)",
-    color: "#F472B6",
+    color: "#939393",
     items: [
       { name: "Kaggle — Intro/Intermediate ML, Deep Learning, Computer Vision, NLP, AI Ethics", note: "6 free micro-certifications", url: "https://www.kaggle.com/learn" },
       { name: "Google Machine Learning Crash Course", note: "Free ML fundamentals course from Google", url: "https://developers.google.com/machine-learning/crash-course" },
@@ -66,7 +66,7 @@ export const CURRICULUM_RESOURCES = [
   },
   {
     category: "Core CS (Volume 6)",
-    color: "#38BDF8",
+    color: "#a5a5a5",
     items: [
       { name: "Linux Journey", note: "Free Linux fundamentals course", url: "https://linuxjourney.com" },
       { name: "Refactoring Guru", note: "Design patterns reference", url: "https://refactoring.guru" },

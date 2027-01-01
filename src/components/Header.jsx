@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
-import { LogOut, Menu, Clock, Flame, Home, HardDrive } from "lucide-react";
+import { LogOut, Clock, Flame, HardDrive, TrendingUp, Menu } from "lucide-react";
 import { NAV_ITEMS, CONSISTENCY_NAV_ITEMS } from "../data/constants";
-import { fmtDuration } from "../utils/helpers";
 
 const VIEW_LABELS = Object.fromEntries(
   [...NAV_ITEMS, ...CONSISTENCY_NAV_ITEMS].map(({ id, label }) => [id, label])
@@ -14,18 +13,9 @@ function formatClock(date) {
 }
 
 /**
- * Header — slim sticky top bar placed to the right of the Sidebar.
- *
- * Props:
- *   view          {string}
- *   setView       {fn}
- *   streak        {number}
- *   todaySeconds  {number}
- *   user          {object}  Firebase user
- *   logout        {fn}
- *   onOpenMenu    {fn}      opens sidebar drawer on mobile
+ * Header — clean full-width monochrome top bar with clickable logo.
  */
-export function Header({ view, setView, streak, todaySeconds, user, logout, onOpenMenu }) {
+export function Header({ view, setView, streak, user, logout, navMode = "dock", onOpenMenu }) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -38,30 +28,48 @@ export function Header({ view, setView, streak, todaySeconds, user, logout, onOp
 
   return (
     <header className="app-topbar">
-      {/* Left: mobile menu toggle + active view title + date/time */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-        <button
-          className="mobile-menu-btn"
-          onClick={onOpenMenu}
-          aria-label="Open navigation menu"
-        >
-          <Menu size={18} />
-        </button>
-
-        {view !== "dashboard" && (
+      {/* Left: mobile menu (sidebar mode) or brand logo (dock mode) + active view title + plain date/time */}
+      <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
+        {navMode === "sidebar" ? (
           <button
-            onClick={() => setView("dashboard")}
-            className="btn-accent-soft"
-            style={{ padding: "5px 10px", fontSize: 11 }}
-            title="Go to Dashboard"
+            className="mobile-menu-btn"
+            onClick={onOpenMenu}
+            aria-label="Open navigation menu"
           >
-            <Home size={13} /> Home
+            <Menu size={18} />
           </button>
+        ) : (
+          <>
+            <button
+              onClick={() => setView("dashboard")}
+              title="DevTrack — Dashboard"
+              style={{
+                display: "flex", alignItems: "center", gap: 9,
+                background: "transparent", border: "none", padding: 0, cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              <span style={{
+                width: 30, height: 30, borderRadius: 8,
+                background: "linear-gradient(135deg, #ffffff 0%, #e5e5e5 100%)",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                boxShadow: "0 0 0 1px rgba(255,255,255,0.1), 0 0 14px rgba(153,27,27,0.28)",
+              }}>
+                <TrendingUp size={15} color="#000000" />
+              </span>
+              <span style={{ fontWeight: 700, fontSize: 13.5, letterSpacing: "0.06em", color: "#ffffff", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                DEVTRACK
+                <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--red-core)", boxShadow: "0 0 8px var(--red-bright)" }} />
+              </span>
+            </button>
+
+            <span style={{ width: 1, height: 18, background: "#242424", flexShrink: 0 }} aria-hidden="true" />
+          </>
         )}
 
-        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
           <h1 style={{
-            fontSize: 15, fontWeight: 700, color: "#fff", margin: 0,
+            fontSize: 16, fontWeight: 700, color: "#ffffff", margin: 0,
             whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
           }}>
             {title}
@@ -72,19 +80,10 @@ export function Header({ view, setView, streak, todaySeconds, user, logout, onOp
         </div>
       </div>
 
-      {/* Right: streak, today pill, quick Timer nav, avatar + logout */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-        <span className="topbar-meta-pill" style={{ color: streak > 0 ? "#FCD34D" : "#64748B" }}>
+      {/* Right: streak, borderless Timer nav, avatar + logout */}
+      <div style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
+        <span className="topbar-meta-pill" style={{ color: streak > 0 ? "var(--red-bright)" : "#737373" }}>
           <Flame size={12} /> {streak}d
-        </span>
-
-        <span style={{
-          background: "rgba(110,231,183,0.1)", color: "#6EE7B7",
-          border: "1px solid rgba(110,231,183,0.2)",
-          padding: "5px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700,
-          whiteSpace: "nowrap",
-        }}>
-          TODAY {fmtDuration(todaySeconds)}
         </span>
 
         {view !== "timer" && (
@@ -92,17 +91,17 @@ export function Header({ view, setView, streak, todaySeconds, user, logout, onOp
             onClick={() => setView("timer")}
             className="topbar-action-btn"
           >
-            <Clock size={12} /> Timer
+            <Clock size={13} /> Timer
           </button>
         )}
 
         {user && (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, paddingLeft: 4, borderLeft: "1px solid rgba(255,255,255,0.08)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, paddingLeft: 10, borderLeft: "1px solid #242424" }}>
             {user.isLocal && (
               <span
                 className="topbar-meta-pill"
                 title="Data is stored locally in this browser"
-                style={{ color: "#93C5FD", padding: "3px 8px", fontSize: 10 }}
+                style={{ color: "#a3a3a3", padding: "3px 8px", fontSize: 10 }}
               >
                 <HardDrive size={11} /> Local
               </span>
@@ -111,14 +110,19 @@ export function Header({ view, setView, streak, todaySeconds, user, logout, onOp
               <img
                 src={user.photoURL}
                 alt={user.displayName}
-                style={{ width: 28, height: 28, borderRadius: "50%", border: "1px solid rgba(255,255,255,0.15)" }}
+                style={{
+                  width: 30, height: 30, borderRadius: "50%",
+                  border: "1.5px solid var(--red-oxblood)",
+                  boxShadow: "0 0 12px rgba(220, 38, 38, 0.25)",
+                }}
               />
             ) : (
               <div style={{
-                width: 28, height: 28, borderRadius: "50%",
-                background: "rgba(110,231,183,0.2)",
+                width: 30, height: 30, borderRadius: "50%",
+                background: "var(--red-deep)",
+                border: "1px solid var(--red-oxblood)",
                 display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: 12, color: "#6EE7B7", fontWeight: 700,
+                fontSize: 12, color: "var(--red-rose)", fontWeight: 700,
               }}>
                 {user.displayName?.[0] || "U"}
               </div>
@@ -128,12 +132,12 @@ export function Header({ view, setView, streak, todaySeconds, user, logout, onOp
               title="Sign out"
               style={{
                 background: "transparent", border: "none", cursor: "pointer",
-                color: "#64748B", padding: 4, borderRadius: 6,
+                color: "#737373", padding: 4, borderRadius: 6,
                 display: "flex", alignItems: "center",
                 transition: "color 0.15s",
               }}
-              onMouseEnter={(e) => e.currentTarget.style.color = "#FCA5A5"}
-              onMouseLeave={(e) => e.currentTarget.style.color = "#64748B"}
+              onMouseEnter={(e) => e.currentTarget.style.color = "var(--red-soft)"}
+              onMouseLeave={(e) => e.currentTarget.style.color = "#737373"}
             >
               <LogOut size={14} />
             </button>

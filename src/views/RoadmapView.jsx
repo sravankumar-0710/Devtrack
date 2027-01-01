@@ -7,10 +7,10 @@ import { PLAN_365, VOLUME_TITLES, getTodayPlan, joinField } from "../data/curric
 
 const TABS = ["365-Day Plan", "Learning Roadmap", "Career Campaign"];
 const TRACK_META = [
-  { key: "t1", field: "learn",    label: "Learn",    color: "#93C5FD", icon: BookOpen },
-  { key: "t2", field: "practice", label: "Practice", color: "#6EE7B7", icon: Code2 },
-  { key: "t3", field: "dsaTopic", label: "DSA",      color: "#FCD34D", icon: Brain },
-  { key: "t4", field: "project",  label: "Project",  color: "#FB923C", icon: Wrench },
+  { key: "t1", field: "learn",    label: "Learn",    color: "#d4d4d4", icon: BookOpen },
+  { key: "t2", field: "practice", label: "Practice", color: "#f4f4f4", icon: Code2 },
+  { key: "t3", field: "dsaTopic", label: "DSA",      color: "#e4e4e4", icon: Brain },
+  { key: "t4", field: "project",  label: "Project",  color: "#a2a2a2", icon: Wrench },
 ];
 
 export function RoadmapView({
@@ -93,14 +93,14 @@ export function RoadmapView({
     <div style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 60px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <MapIcon size={18} color="#34D399" />
+          <MapIcon size={18} color="#f4f4f4" />
           <h1 style={{ fontSize: 18, fontWeight: 700, color: "#fff", margin: 0 }}>Learning Roadmap</h1>
         </div>
         {setView && (
           <button
             onClick={() => setView("allDays")}
             className="dash-inline-link"
-            style={{ fontSize: 11, color: "#6EE7B7" }}
+            style={{ fontSize: 11, color: "#f4f4f4" }}
           >
             Open All Days <ArrowRight size={12} />
           </button>
@@ -110,7 +110,7 @@ export function RoadmapView({
       <SectionTitle>{headerMeta.text}</SectionTitle>
 
       <Card style={{ marginBottom: 18 }}>
-        <ProgressBar pct={headerMeta.pct} color="#34D399" height={8} />
+        <ProgressBar pct={headerMeta.pct} color="#f4f4f4" height={8} />
       </Card>
 
       {/* Tabs */}
@@ -122,9 +122,9 @@ export function RoadmapView({
             style={{
               padding: "7px 14px", borderRadius: 8, cursor: "pointer",
               fontSize: 12, fontFamily: "inherit", fontWeight: 600,
-              border: `1px solid ${tab === t ? "rgba(52,211,153,0.35)" : "rgba(255,255,255,0.08)"}`,
-              background: tab === t ? "rgba(52,211,153,0.14)" : "rgba(255,255,255,0.03)",
-              color: tab === t ? "#34D399" : "#94A3B8",
+              border: `1px solid ${tab === t ? "rgba(173, 173, 173,0.35)" : "rgba(255,255,255,0.08)"}`,
+              background: tab === t ? "rgba(173, 173, 173,0.14)" : "rgba(255,255,255,0.03)",
+              color: tab === t ? "#f4f4f4" : "#a2a2a2",
               transition: "all 0.15s ease",
             }}
           >
@@ -138,7 +138,7 @@ export function RoadmapView({
           <h3 style={{ fontSize: 13, fontWeight: 700, color: "#fff", marginBottom: 4 }}>
             The 7-Volume Curriculum
           </h3>
-          <div style={{ fontSize: 11, color: "#64748B", marginBottom: 16 }}>
+          <div style={{ fontSize: 11, color: "#727272", marginBottom: 16 }}>
             Click any volume to inspect its week-by-week completion progress from your daily plan.
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -151,8 +151,8 @@ export function RoadmapView({
                   style={{
                     borderRadius: 10,
                     overflow: "hidden",
-                    background: v.isCurrent ? "rgba(110,231,183,0.06)" : "rgba(255,255,255,0.02)",
-                    border: `1px solid ${v.isCurrent ? "rgba(110,231,183,0.3)" : "rgba(255,255,255,0.06)"}`,
+                    background: v.isCurrent ? "rgba(244, 244, 244,0.06)" : "rgba(255,255,255,0.02)",
+                    border: `1px solid ${v.isCurrent ? "rgba(244, 244, 244,0.3)" : "rgba(255,255,255,0.06)"}`,
                     transition: "border-color 0.2s ease, background 0.2s ease",
                   }}
                 >
@@ -165,24 +165,24 @@ export function RoadmapView({
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
                       {isOpen
-                        ? <ChevronDown size={14} color="#94A3B8" />
-                        : <ChevronRight size={14} color="#64748B" />}
+                        ? <ChevronDown size={14} color="#a2a2a2" />
+                        : <ChevronRight size={14} color="#727272" />}
                       {doneAll
-                        ? <CheckCircle2 size={15} color="#6EE7B7" />
-                        : <Circle size={15} color={v.isCurrent ? "#6EE7B7" : "#475569"} />}
-                      <span style={{ fontSize: 13, fontWeight: 700, color: "#E2E8F0" }}>
+                        ? <CheckCircle2 size={15} color="#f4f4f4" />
+                        : <Circle size={15} color={v.isCurrent ? "#f4f4f4" : "#535353"} />}
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "#f4f4f4" }}>
                         Volume {v.volume} — {v.title}
                       </span>
                       {v.isCurrent && (
-                        <span style={{ fontSize: 9, fontWeight: 700, color: "#6EE7B7", background: "rgba(110,231,183,0.12)", padding: "2px 6px", borderRadius: 4 }}>
+                        <span style={{ fontSize: 9, fontWeight: 700, color: "#f4f4f4", background: "rgba(244, 244, 244,0.12)", padding: "2px 6px", borderRadius: 4 }}>
                           IN PROGRESS
                         </span>
                       )}
-                      <span style={{ fontSize: 11, color: "#64748B", marginLeft: "auto" }}>
+                      <span style={{ fontSize: 11, color: "#727272", marginLeft: "auto" }}>
                         Days {v.firstDay}–{v.lastDay} · {v.done}/{v.total} ({v.pct}%)
                       </span>
                     </div>
-                    <ProgressBar pct={v.pct} color="#6EE7B7" height={6} />
+                    <ProgressBar pct={v.pct} color="#f4f4f4" height={6} />
                   </button>
 
                   {isOpen && (
@@ -198,23 +198,23 @@ export function RoadmapView({
                               style={{
                                 textAlign: "left", cursor: "pointer", fontFamily: "inherit",
                                 padding: "10px 12px", borderRadius: 8,
-                                background: weekActive ? "rgba(110,231,183,0.08)" : "rgba(255,255,255,0.025)",
-                                border: `1px solid ${weekActive ? "rgba(110,231,183,0.38)" : "rgba(255,255,255,0.05)"}`,
+                                background: weekActive ? "rgba(244, 244, 244,0.08)" : "rgba(255,255,255,0.025)",
+                                border: `1px solid ${weekActive ? "rgba(244, 244, 244,0.38)" : "rgba(255,255,255,0.05)"}`,
                                 transition: "all 0.15s ease",
                               }}
                             >
                               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
-                                <span style={{ fontSize: 10, fontWeight: 700, color: w.done === w.total ? "#6EE7B7" : "#94A3B8" }}>
+                                <span style={{ fontSize: 10, fontWeight: 700, color: w.done === w.total ? "#f4f4f4" : "#a2a2a2" }}>
                                   Week {w.week} {weekActive ? "▾" : "▸"}
                                 </span>
-                                <span style={{ fontSize: 10, color: "#64748B" }}>
+                                <span style={{ fontSize: 10, color: "#727272" }}>
                                   {w.done}/{w.total}
                                 </span>
                               </div>
-                              <div style={{ fontSize: 11, color: "#CBD5E1", marginBottom: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                              <div style={{ fontSize: 11, color: "#e4e4e4", marginBottom: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                                 {w.title}
                               </div>
-                              <ProgressBar pct={w.pct} color={w.done === w.total ? "#6EE7B7" : "#93C5FD"} height={4} />
+                              <ProgressBar pct={w.pct} color={w.done === w.total ? "#f4f4f4" : "#d4d4d4"} height={4} />
                             </button>
                           );
                         })}
@@ -228,15 +228,15 @@ export function RoadmapView({
                           style={{
                             marginTop: 14, padding: "14px 16px", borderRadius: 10,
                             background: "rgba(255,255,255,0.02)",
-                            border: "1px solid rgba(110,231,183,0.22)",
+                            border: "1px solid rgba(244, 244, 244,0.22)",
                           }}
                         >
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, gap: 8, flexWrap: "wrap" }}>
                             <div>
-                              <div style={{ fontSize: 12, fontWeight: 700, color: "#6EE7B7" }}>
+                              <div style={{ fontSize: 12, fontWeight: 700, color: "#f4f4f4" }}>
                                 Week {w.week} — {w.title}
                               </div>
-                              <div style={{ fontSize: 10, color: "#64748B", marginTop: 2 }}>
+                              <div style={{ fontSize: 10, color: "#727272", marginTop: 2 }}>
                                 Days {w.firstDay}–{w.lastDay} · 4 subtasks per day (click any to toggle)
                               </div>
                             </div>
@@ -262,7 +262,7 @@ export function RoadmapView({
                               >
                                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
                                   <span style={{ fontSize: 11, fontWeight: 700, color: "#fff" }}>Day {d.day}</span>
-                                  <span style={{ fontSize: 11, color: "#94A3B8" }}>{d.focus}</span>
+                                  <span style={{ fontSize: 11, color: "#a2a2a2" }}>{d.focus}</span>
                                 </div>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 7 }}>
                                   {TRACK_META.map((t) => {
@@ -278,19 +278,19 @@ export function RoadmapView({
                                         style={{
                                           display: "flex", alignItems: "flex-start", gap: 7, textAlign: "left",
                                           padding: "7px 9px", borderRadius: 7, cursor: "pointer", fontFamily: "inherit",
-                                          background: tDone ? "rgba(110,231,183,0.07)" : "rgba(255,255,255,0.02)",
-                                          border: `1px solid ${tDone ? "rgba(110,231,183,0.28)" : "rgba(255,255,255,0.06)"}`,
+                                          background: tDone ? "rgba(244, 244, 244,0.07)" : "rgba(255,255,255,0.02)",
+                                          border: `1px solid ${tDone ? "rgba(244, 244, 244,0.28)" : "rgba(255,255,255,0.06)"}`,
                                         }}
                                       >
                                         {tDone
-                                          ? <CheckCircle2 size={13} color="#6EE7B7" style={{ flexShrink: 0, marginTop: 1 }} />
-                                          : <Circle size={13} color="#475569" style={{ flexShrink: 0, marginTop: 1 }} />}
+                                          ? <CheckCircle2 size={13} color="#f4f4f4" style={{ flexShrink: 0, marginTop: 1 }} />
+                                          : <Circle size={13} color="#535353" style={{ flexShrink: 0, marginTop: 1 }} />}
                                         <div style={{ minWidth: 0 }}>
                                           <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 8.5, fontWeight: 700, color: t.color }}>
                                             <Icon size={9} /> {t.label.toUpperCase()}
                                           </div>
                                           <div style={{
-                                            fontSize: 11, color: tDone ? "#64748B" : "#CBD5E1", marginTop: 2, lineHeight: 1.35,
+                                            fontSize: 11, color: tDone ? "#727272" : "#e4e4e4", marginTop: 2, lineHeight: 1.35,
                                             textDecoration: tDone ? "line-through" : "none",
                                           }}>
                                             {text.replace(/`/g, "")}
@@ -319,7 +319,7 @@ export function RoadmapView({
           title="Learning Roadmap"
           fields={ROADMAP_FIELDS}
           items={safeRoadmap}
-          accent="#34D399"
+          accent="#f4f4f4"
           onAdd={(item) => addItem?.("roadmapItems", item)}
           onDelete={(id) => deleteItem?.("roadmapItems", id)}
           onUpdate={(id, patch) => updateItem?.("roadmapItems", id, patch)}
@@ -331,7 +331,7 @@ export function RoadmapView({
           <h3 style={{ fontSize: 13, fontWeight: 700, color: "#fff", marginBottom: 4 }}>
             15-Level Career Campaign
           </h3>
-          <div style={{ fontSize: 11, color: "#64748B", marginBottom: 14 }}>
+          <div style={{ fontSize: 11, color: "#727272", marginBottom: 14 }}>
             Tracks progress from completed roadmap items, certifications, and your 365-day plan.
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -343,12 +343,12 @@ export function RoadmapView({
                   style={{
                     display: "flex", alignItems: "center", gap: 10,
                     padding: "10px 12px", borderRadius: 8,
-                    background: reached ? "rgba(52,211,153,0.08)" : "rgba(255,255,255,0.02)",
-                    border: `1px solid ${reached ? "rgba(52,211,153,0.25)" : "rgba(255,255,255,0.05)"}`,
+                    background: reached ? "rgba(173, 173, 173,0.08)" : "rgba(255,255,255,0.02)",
+                    border: `1px solid ${reached ? "rgba(173, 173, 173,0.25)" : "rgba(255,255,255,0.05)"}`,
                   }}
                 >
-                  {reached ? <CheckCircle2 size={15} color="#34D399" /> : <Circle size={15} color="#475569" />}
-                  <span style={{ fontSize: 12, color: reached ? "#E2E8F0" : "#64748B", fontWeight: reached ? 600 : 400 }}>
+                  {reached ? <CheckCircle2 size={15} color="#f4f4f4" /> : <Circle size={15} color="#535353" />}
+                  <span style={{ fontSize: 12, color: reached ? "#f4f4f4" : "#727272", fontWeight: reached ? 600 : 400 }}>
                     {level}
                   </span>
                 </div>

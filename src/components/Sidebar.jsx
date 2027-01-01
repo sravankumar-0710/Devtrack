@@ -2,7 +2,7 @@ import {
   BarChart2, Clock, TrendingUp, Settings,
   Target, Map, Award, StickyNote, Library, GraduationCap,
   CalendarDays, Code2, BarChart3,
-  CalendarRange, BookMarked, X, PanelLeftClose, PanelLeftOpen,
+  CalendarRange, BookMarked, X, PanelLeftClose, PanelLeftOpen, PanelBottom,
 } from "lucide-react";
 import { NAV_ITEMS, CONSISTENCY_NAV_ITEMS } from "../data/constants";
 import { fmtDuration } from "../utils/helpers";
@@ -65,6 +65,7 @@ export function Sidebar({
   collapsed = false,
   onToggleCollapse,
   onClose,
+  onSwitchToDock,
 }) {
   const pct = dailyGoalSeconds > 0
     ? Math.min(100, Math.round((todaySeconds / dailyGoalSeconds) * 100))
@@ -89,7 +90,8 @@ export function Sidebar({
               title="Go to Dashboard"
               style={{
                 width: 34, height: 34, borderRadius: 9, flexShrink: 0, border: "none",
-                background: "linear-gradient(135deg,#6EE7B7,#3B82F6)",
+                background: "linear-gradient(135deg, #ffffff 0%, #e5e5e5 100%)",
+                boxShadow: "0 0 0 1px rgba(255,255,255,0.1), 0 0 14px rgba(153,27,27,0.28)",
                 display: "flex", alignItems: "center", justifyContent: "center",
                 cursor: "pointer",
               }}
@@ -97,10 +99,11 @@ export function Sidebar({
               <TrendingUp size={17} color="#000" />
             </button>
             <div className="sidebar-hide-collapsed" style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700, fontSize: 14, letterSpacing: "0.06em", color: "#fff", lineHeight: 1.2 }}>
+              <div style={{ fontWeight: 700, fontSize: 14.5, letterSpacing: "0.06em", color: "#fff", lineHeight: 1.2, display: "inline-flex", alignItems: "center", gap: 6 }}>
                 DEVTRACK
+                <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--red-core)", boxShadow: "0 0 8px var(--red-bright)" }} />
               </div>
-              <div style={{ fontSize: 10, color: "#64748B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <div style={{ fontSize: 11, color: "#727272", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 Productivity Tracker
               </div>
             </div>
@@ -163,7 +166,7 @@ export function Sidebar({
                     {badge && (
                       <span
                         className="sidebar-nav-badge sidebar-hide-collapsed"
-                        style={badgeAlert ? { color: "#FCA5A5", background: "rgba(252,165,165,0.12)" } : undefined}
+                        style={badgeAlert ? { color: "var(--red-rose)", background: "var(--red-deep)", border: "1px solid var(--red-crimson)" } : undefined}
                       >
                         {badge}
                       </span>
@@ -182,17 +185,17 @@ export function Sidebar({
               className="sidebar-goal-mini"
               title={`Daily goal: ${fmtDuration(todaySeconds)} / ${fmtDuration(dailyGoalSeconds)} (${pct}%)`}
             >
-              <span style={{ fontSize: 10, fontWeight: 700, color: pct >= 100 ? "#6EE7B7" : "#93C5FD" }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: pct >= 100 ? "#f4f4f4" : "#d4d4d4" }}>
                 {pct}%
               </span>
             </div>
           ) : (
             <div className="sidebar-goal-card">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: "#94A3B8" }}>
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", color: "#a2a2a2" }}>
                   DAILY GOAL
                 </span>
-                <span style={{ fontSize: 10, fontWeight: 700, color: pct >= 100 ? "#6EE7B7" : "#E2E8F0" }}>
+                <span className="mono-num" style={{ fontSize: 11, fontWeight: 700, color: pct >= 100 ? "#f4f4f4" : "#f4f4f4" }}>
                   {fmtDuration(todaySeconds)} / {fmtDuration(dailyGoalSeconds)}
                 </span>
               </div>
@@ -200,12 +203,12 @@ export function Sidebar({
                 <div style={{
                   width: `${pct}%`,
                   height: "100%",
-                  background: pct >= 100 ? "#6EE7B7" : "#93C5FD",
+                  background: "linear-gradient(90deg, var(--red-oxblood), var(--red-core), var(--red-bright))",
                   borderRadius: 4,
                   transition: "width 0.4s ease",
                 }} />
               </div>
-              <div style={{ fontSize: 10, color: "#64748B" }}>
+              <div style={{ fontSize: 11, color: "#727272" }}>
                 {dailyGoalSeconds === 0
                   ? "Set a daily target in Settings"
                   : pct >= 100
@@ -224,6 +227,18 @@ export function Sidebar({
             <Settings size={15} style={{ flexShrink: 0 }} />
             <span className="sidebar-nav-label sidebar-hide-collapsed">Settings</span>
           </button>
+
+          {onSwitchToDock && (
+            <button
+              onClick={onSwitchToDock}
+              title={collapsed ? "Switch to Dock navigation" : undefined}
+              className="sidebar-nav-item"
+              style={{ marginTop: 4, color: "#737373" }}
+            >
+              <PanelBottom size={15} style={{ flexShrink: 0 }} />
+              <span className="sidebar-nav-label sidebar-hide-collapsed">Switch to Dock</span>
+            </button>
+          )}
         </div>
       </aside>
     </>

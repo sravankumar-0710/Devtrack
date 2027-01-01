@@ -54,7 +54,7 @@ export function StatisticsView({
   return (
     <div style={{ maxWidth: 980, margin: "0 auto", padding: "28px 24px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-        <BarChart3 size={18} color="#6EE7B7" />
+        <BarChart3 size={18} color="#f4f4f4" />
         <h1 style={{ fontSize: 18, fontWeight: 700, color: "#fff", margin: 0 }}>Statistics</h1>
       </div>
       <SectionTitle>The full picture, at a glance</SectionTitle>
@@ -62,59 +62,59 @@ export function StatisticsView({
       {/* ── 365-day plan progress ──────────────────────────────────────── */}
       <Card style={{ marginTop: 16, marginBottom: 18 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-          <CalendarDays size={14} color="#6EE7B7" />
-          <span style={{ fontSize: 12, fontWeight: 700, color: "#E2E8F0" }}>365-Day Curriculum Progress</span>
+          <CalendarDays size={14} color="#f4f4f4" />
+          <span style={{ fontSize: 12, fontWeight: 700, color: "#f4f4f4" }}>365-Day Curriculum Progress</span>
           {currentPlan && (
-            <span style={{ fontSize: 11, color: "#64748B", marginLeft: "auto" }}>
+            <span style={{ fontSize: 11, color: "#727272", marginLeft: "auto" }}>
               Day {currentPlan.day} &middot; {stageLabel(currentPlan)}
             </span>
           )}
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginBottom: 16 }}>
-          <StatCard label="DAYS DONE" value={daysDone} sub={`of ${PLAN_365.length} (${daysPct}%)`} color="#6EE7B7" icon={CheckCircle2} />
-          <StatCard label="DSA SOLVED" value={dsaSolved} sub={`of ${DSA_YEAR_TARGET} (${dsaPct}%)`} color="#FCD34D" icon={Brain} />
+          <StatCard label="DAYS DONE" value={daysDone} sub={`of ${PLAN_365.length} (${daysPct}%)`} color="#f4f4f4" icon={CheckCircle2} />
+          <StatCard label="DSA SOLVED" value={dsaSolved} sub={`of ${DSA_YEAR_TARGET} (${dsaPct}%)`} color="#e4e4e4" icon={Brain} />
         </div>
 
-        <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", letterSpacing: "0.06em", marginBottom: 8 }}>BY VOLUME</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: "#727272", letterSpacing: "0.06em", marginBottom: 8 }}>BY VOLUME</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {perVolume.map((v) => (
             <div key={v.volume}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                <span style={{ fontSize: 12, color: "#CBD5E1" }}>Volume {v.volume} — {v.title}</span>
-                <span style={{ fontSize: 11, color: "#64748B" }}>{v.done}/{v.total}</span>
+                <span style={{ fontSize: 12, color: "#e4e4e4" }}>Volume {v.volume} — {v.title}</span>
+                <span style={{ fontSize: 11, color: "#727272" }}>{v.done}/{v.total}</span>
               </div>
-              <ProgressBar pct={v.pct} color="#6EE7B7" height={6} />
+              <ProgressBar pct={v.pct} color="#f4f4f4" height={6} />
             </div>
           ))}
         </div>
       </Card>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginBottom: 24 }}>
-        <StatCard label="TOTAL STUDY HOURS" value={fmtH(totalSeconds)} sub="all-time" color="#6EE7B7" icon={Clock} />
-        <StatCard label="CURRENT STREAK" value={`${streak}d`} sub="consecutive" color="#FCD34D" icon={Flame} />
-        <StatCard label="LONGEST STREAK" value={`${longestStreak}d`} sub="best run" color="#FCA5A5" icon={Trophy} />
-        <StatCard label="PROJECTS COMPLETED" value={projectsCompleted} sub={`of ${devProjects.length}`} color="#34D399" icon={Code2} />
-        <StatCard label="CERTIFICATES EARNED" value={certsEarned} sub={`of ${certifications.length}`} color="#FCD34D" icon={Award} />
-        <StatCard label="WEEKLY HOURS" value={fmtH(weeklySeconds)} sub="last 7 days" color="#93C5FD" icon={CalendarDays} />
-        <StatCard label="MONTHLY HOURS" value={fmtH(monthlySeconds)} sub="last 30 days" color="#C4B5FD" icon={CalendarDays} />
+        <StatCard label="TOTAL STUDY HOURS" value={fmtH(totalSeconds)} sub="all-time" color="#f4f4f4" icon={Clock} />
+        <StatCard label="CURRENT STREAK" value={`${streak}d`} sub="consecutive" color="#e4e4e4" icon={Flame} />
+        <StatCard label="LONGEST STREAK" value={`${longestStreak}d`} sub="best run" color="#d4d4d4" icon={Trophy} />
+        <StatCard label="PROJECTS COMPLETED" value={projectsCompleted} sub={`of ${devProjects.length}`} color="#f4f4f4" icon={Code2} />
+        <StatCard label="CERTIFICATES EARNED" value={certsEarned} sub={`of ${certifications.length}`} color="#e4e4e4" icon={Award} />
+        <StatCard label="WEEKLY HOURS" value={fmtH(weeklySeconds)} sub="last 7 days" color="#d4d4d4" icon={CalendarDays} />
+        <StatCard label="MONTHLY HOURS" value={fmtH(monthlySeconds)} sub="last 30 days" color="#a2a2a2" icon={CalendarDays} />
       </div>
 
       <Card style={{ marginBottom: 18 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-          <Map size={14} color="#34D399" />
-          <span style={{ fontSize: 12, fontWeight: 700, color: "#E2E8F0" }}>Roadmap Completion</span>
-          <span style={{ fontSize: 11, color: "#64748B", marginLeft: "auto" }}>{roadmapDone}/{roadmapItems.length} &middot; {roadmapPct}%</span>
+          <Map size={14} color="#f4f4f4" />
+          <span style={{ fontSize: 12, fontWeight: 700, color: "#f4f4f4" }}>Roadmap Completion</span>
+          <span style={{ fontSize: 11, color: "#727272", marginLeft: "auto" }}>{roadmapDone}/{roadmapItems.length} &middot; {roadmapPct}%</span>
         </div>
-        <ProgressBar pct={roadmapPct} color="#34D399" height={8} />
+        <ProgressBar pct={roadmapPct} color="#f4f4f4" height={8} />
       </Card>
 
       {lastReview && (
         <Card>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", marginBottom: 10, letterSpacing: "0.06em" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "#a2a2a2", marginBottom: 10, letterSpacing: "0.06em" }}>
             MOST RECENT WEEKLY REVIEW &middot; {lastReview.weekOf || "—"}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10, fontSize: 12, color: "#CBD5E1" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10, fontSize: 12, color: "#e4e4e4" }}>
             <div>Hours studied: <b style={{ color: "#fff" }}>{lastReview.hoursStudied || 0}</b></div>
             <div>Target achieved: <b style={{ color: "#fff" }}>{lastReview.targetAchieved || "—"}</b></div>
             <div>Certs completed: <b style={{ color: "#fff" }}>{lastReview.certsCompleted || 0}</b></div>

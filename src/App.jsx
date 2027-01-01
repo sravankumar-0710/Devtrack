@@ -13,6 +13,7 @@ import { PROJECT_COLORS, SLUG_TO_VIEW, VIEW_SLUGS } from "./data/constants";
 import { PLAN_365, todayDayNum } from "./data/curriculum365";
 
 // Shell components
+import Dock              from "./components/Dock";
 import { Sidebar }       from "./components/Sidebar";
 import { Header }        from "./components/Header";
 import { Notification }  from "./components/Notification";
@@ -60,6 +61,28 @@ function readViewFromHash() {
   return SLUG_TO_VIEW[raw] || "dashboard";
 }
 
+const MONO_SHADES = ["#f4f4f4", "#d4d4d4", "#bdbdbd", "#a3a3a3", "#8c8c8c", "#737373"];
+
+function monoShadeForIndex(idx) {
+  return MONO_SHADES[idx % MONO_SHADES.length];
+}
+
+function readNavMode() {
+  try {
+    return localStorage.getItem("devtrack_nav_mode") === "sidebar" ? "sidebar" : "dock";
+  } catch {
+    return "dock";
+  }
+}
+
+function readSidebarCollapsed() {
+  try {
+    return localStorage.getItem("devtrack_sidebar_collapsed") === "true";
+  } catch {
+    return false;
+  }
+}
+
 function deterministicColor(str = "") {
   let hash = 0;
   for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
@@ -70,7 +93,7 @@ function ViewFallback() {
   return (
     <div style={{
       minHeight: 280, display: "flex", alignItems: "center", justifyContent: "center",
-      color: "#64748B", fontSize: 12, fontFamily: "var(--font-mono)",
+      color: "#727272", fontSize: 12, fontFamily: "var(--font-mono)",
     }}>
       Loading view...
     </div>
@@ -80,10 +103,24 @@ function ViewFallback() {
 export default function App() {
   const [view, setViewState] = useState(readViewFromHash);
   const [notification, setNotification] = useState(null);
+  const [navMode, setNavModeState] = useState(readNavMode);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem("devtrack_sidebar_collapsed") === "1"; } catch { return false; }
-  });
+
+  const setNavMode = useCallback((mode) => {
+    const next = mode === "sidebar" ? "sidebar" : "dock";
+    setNavModeState(next);
+    setSidebarOpen(false);
+    try { localStorage.setItem("devtrack_nav_mode", next); } catch { /* ignore */ }
+  }, []);
+
+  const toggleSidebarCollapse = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try { localStorage.setItem("devtrack_sidebar_collapsed", String(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
 
   // ── Notification helper ─────────────────────────────────────────────────────
   const showNotif = useCallback((msg, type = "success") => {
@@ -115,14 +152,6 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleSidebarCollapse = () => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try { localStorage.setItem("devtrack_sidebar_collapsed", next ? "1" : "0"); } catch { /* ignore storage errors */ }
-      return next;
-    });
-  };
-
   // ── Auth ────────────────────────────────────────────────────────────────────
   const {
     user, planStartDate, loading: authLoading, error: authError, notice: authNotice,
@@ -151,25 +180,31 @@ export default function App() {
   // ── Unified 365-day curriculum & readiness engine ───────────────────────────
   const engine = useMissionEngine(user?.uid, handleFirebaseError);
 
-  // ── Unified Projects (single source of truth) ───────────────────────────────
+  // Strip any legacy rainbow colors stored on categories & projects visually
+  const monoCategories = useMemo(
+    () => (categories || []).map((c, idx) => ({ ...c, color: monoShadeForIndex(idx) })),
+    [categories]
+  );
+
+  // ── Unified Projects (single source of truth, monochrome colors) ────────────
   const unifiedProjects = useMemo(() => {
     const devIds = new Set(devProjects.map((p) => p.id));
-    const normalizedDev = devProjects.map((p) => {
+    const normalizedDev = devProjects.map((p, idx) => {
       const displayName = p.project || p.name || "Untitled Project";
       return {
         ...p,
         name: displayName,
         project: displayName,
-        color: p.color || deterministicColor(displayName),
+        color: monoShadeForIndex(idx),
       };
     });
     const migratedLegacy = (legacyProjects || [])
       .filter((p) => !devIds.has(p.id))
-      .map((p) => ({
+      .map((p, idx) => ({
         id: p.id,
         name: p.name || p.project || "Untitled Project",
         project: p.name || p.project || "Untitled Project",
-        color: p.color || deterministicColor(p.name || p.id),
+        color: monoShadeForIndex(normalizedDev.length + idx),
         status: p.status || "In Progress",
         difficulty: p.difficulty || "Intermediate",
         techStack: p.techStack || "",
@@ -227,7 +262,7 @@ export default function App() {
     }
   };
 
-  useActivityGoalNotifications(activityGoals, entries, categories);
+  useActivityGoalNotifications(activityGoals, entries, monoCategories);
 
   // Wrapped mutations with toast feedback
   const handleAddEntry = (entry) => { addEntry(entry); showNotif("Session saved!"); };
@@ -245,9 +280,9 @@ export default function App() {
   if (authLoading) {
     return (
       <div style={{
-        minHeight: "100vh", background: "#0A0A0F",
+        minHeight: "100vh", background: "#0a0a0a",
         display: "flex", alignItems: "center", justifyContent: "center",
-        fontFamily: "'DM Mono', monospace", color: "#475569", fontSize: 13,
+        fontFamily: "'DM Mono', monospace", color: "#535353", fontSize: 13,
       }}>
         Loading DevTrack...
       </div>
@@ -275,9 +310,9 @@ export default function App() {
   if (!synced || !consistencySynced) {
     return (
       <div style={{
-        minHeight: "100vh", background: "#0A0A0F",
+        minHeight: "100vh", background: "#0a0a0a",
         display: "flex", alignItems: "center", justifyContent: "center",
-        fontFamily: "'DM Mono', monospace", color: "#64748B", fontSize: 13,
+        fontFamily: "'DM Mono', monospace", color: "#727272", fontSize: 13,
       }}>
         Syncing your data...
       </div>
@@ -286,13 +321,15 @@ export default function App() {
 
   const ActiveView = VIEW_MAP[view] || Dashboard;
   const completedMap       = engine.engineState?.completedDays || {};
-  const completedDaysCount = Object.keys(completedMap).length;
   const currentPlanDay     = todayDayNum(planStartDate);
   const missedDaysCount    = PLAN_365.filter((d) => d.day < currentPlanDay && !completedMap[d.day]).length;
 
+  const completedDaysCount = PLAN_365.filter((d) => completedMap[d.day]).length;
+
   const sharedProps = {
     view, setView, planStartDate,
-    entries, categories,
+    navMode, setNavMode,
+    entries, categories: monoCategories,
     projects: unifiedProjects,
     devProjects: unifiedProjects,
     goals, activityGoals,
@@ -326,21 +363,24 @@ export default function App() {
 
   return (
     <ErrorBoundary fullScreen>
-      <div className="app-shell">
+      <div className={`app-shell ${navMode === "sidebar" ? "app-shell-sidebar" : "app-shell-dock"}`}>
         <Notification notification={notification} />
 
-        <Sidebar
-          view={view}
-          setView={setView}
-          todaySeconds={todaySeconds}
-          dailyGoalSeconds={goals.daily || 0}
-          completedDaysCount={completedDaysCount}
-          missedDaysCount={missedDaysCount}
-          isOpen={sidebarOpen}
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={toggleSidebarCollapse}
-          onClose={() => setSidebarOpen(false)}
-        />
+        {navMode === "sidebar" && (
+          <Sidebar
+            view={view}
+            setView={setView}
+            todaySeconds={todaySeconds}
+            dailyGoalSeconds={goals.daily || 0}
+            completedDaysCount={completedDaysCount}
+            missedDaysCount={missedDaysCount}
+            isOpen={sidebarOpen}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={toggleSidebarCollapse}
+            onClose={() => setSidebarOpen(false)}
+            onSwitchToDock={() => setNavMode("dock")}
+          />
+        )}
 
         <div className="app-main">
           <Header
@@ -350,6 +390,7 @@ export default function App() {
             todaySeconds={todaySeconds}
             user={user}
             logout={logout}
+            navMode={navMode}
             onOpenMenu={() => setSidebarOpen(true)}
           />
 
@@ -361,6 +402,17 @@ export default function App() {
             </ErrorBoundary>
           </main>
         </div>
+
+        {navMode === "dock" && (
+          <Dock
+            view={view}
+            setView={setView}
+            todaySeconds={todaySeconds}
+            dailyGoalSeconds={goals.daily || 0}
+            missedDaysCount={missedDaysCount}
+            onSwitchToSidebar={() => setNavMode("sidebar")}
+          />
+        )}
 
         <style>{`
           input[type=number]::-webkit-inner-spin-button,

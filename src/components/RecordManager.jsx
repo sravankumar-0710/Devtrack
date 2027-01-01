@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Trash2, Plus } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Add01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import { Card, ProgressBar, EmptyState } from "./UI";
+import AnimatedList from "./AnimatedList";
 
 const STATUS_COLORS = {
-  "Not Started": "#475569",
-  "In Progress": "#FCD34D",
-  "Completed":   "#6EE7B7",
-  "To Start":    "#475569",
-  "Done":        "#6EE7B7",
+  "Not Started": "#535353",
+  "In Progress": "#e4e4e4",
+  "Completed":   "#f4f4f4",
+  "To Start":    "#535353",
+  "Done":        "#f4f4f4",
 };
 
 const inputStyle = {
@@ -16,7 +18,7 @@ const inputStyle = {
   borderRadius: 6,
   padding:      "8px 10px",
   fontSize:     12,
-  color:        "#E2E8F0",
+  color:        "#f4f4f4",
   fontFamily:   "inherit",
   outline:      "none",
 };
@@ -34,7 +36,7 @@ const inputStyle = {
  *   onUpdate {fn(id, patch)}   optional — enables inline progress/streak editing
  *   accent   {string}
  */
-export function RecordManager({ title, fields, items, onAdd, onDelete, onUpdate, accent = "#6EE7B7" }) {
+export function RecordManager({ title, fields, items, onAdd, onDelete, onUpdate, accent = "#f4f4f4" }) {
   const [form, setForm] = useState(() => emptyForm(fields));
   const titleKey = fields[0].key;
 
@@ -48,7 +50,7 @@ export function RecordManager({ title, fields, items, onAdd, onDelete, onUpdate,
     <Card>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <h3 style={{ fontSize: 13, fontWeight: 700, color: "#fff", letterSpacing: "0.04em", margin: 0 }}>{title}</h3>
-        <span style={{ fontSize: 11, color: "#64748B" }}>{items.length} item{items.length === 1 ? "" : "s"}</span>
+        <span style={{ fontSize: 11, color: "#727272" }}>{items.length} item{items.length === 1 ? "" : "s"}</span>
       </div>
 
       {/* Add form */}
@@ -64,7 +66,7 @@ export function RecordManager({ title, fields, items, onAdd, onDelete, onUpdate,
             display: "flex", alignItems: "center", gap: 4,
           }}
         >
-          <Plus size={13} /> Add
+          <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2.2} /> Add
         </button>
       </div>
 
@@ -72,90 +74,99 @@ export function RecordManager({ title, fields, items, onAdd, onDelete, onUpdate,
       {items.length === 0 ? (
         <EmptyState message="Nothing here yet." />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {items.map((item) => (
-            <div
-              key={item.id}
-              style={{
-                background:   "rgba(255,255,255,0.02)",
-                border:       "1px solid rgba(255,255,255,0.06)",
-                borderRadius: 8,
-                padding:      12,
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "5px 14px", flex: 1 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: "#fff", width: "100%" }}>
-                    {item[titleKey]}
-                  </span>
+        <AnimatedList
+          items={items}
+          width="100%"
+          maxHeight={480}
+          gap={10}
+          radius={12}
+          animation="pop"
+          stagger={0.03}
+          animateOnce
+          frame={false}
+          theme="dark"
+          renderItem={(item) => (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, width: "100%", minWidth: 0 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "5px 14px", flex: 1, minWidth: 0 }}>
+                <span style={{ fontSize: 13.5, fontWeight: 700, color: "#f4f4f4", width: "100%" }}>
+                  {item[titleKey]}
+                </span>
 
-                  {fields.slice(1).map((f) => {
-                    const val = item[f.key];
-                    if (val === undefined || val === "" || val === null) return null;
+                {fields.slice(1).map((f) => {
+                  const val = item[f.key];
+                  if (val === undefined || val === "" || val === null) return null;
 
-                    if (f.type === "progress") {
-                      return (
-                        <div key={f.key} style={{ width: "100%", marginTop: 2 }}>
-                          <ProgressBar pct={Number(val) || 0} color={accent} />
-                          <div style={{ fontSize: 10, color: "#64748B", marginTop: 4, display: "flex", alignItems: "center", gap: 8 }}>
-                            {val}% complete
-                            {onUpdate && (
-                              <input
-                                type="range" min={0} max={100} value={val}
-                                onChange={(e) => onUpdate(item.id, { [f.key]: Number(e.target.value) })}
-                                style={{ width: 80 }}
-                              />
-                            )}
-                          </div>
-                        </div>
-                      );
-                    }
-
-                    if (f.key === "status") {
-                      return (
-                        <span
-                          key={f.key}
-                          onClick={() => onUpdate && onUpdate(item.id, { status: nextStatus(val, f.options) })}
-                          title={onUpdate ? "Click to advance status" : undefined}
-                          style={{
-                            fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 10,
-                            background: `${STATUS_COLORS[val] || "#475569"}22`,
-                            color: STATUS_COLORS[val] || "#94A3B8",
-                            cursor: onUpdate ? "pointer" : "default",
-                          }}
-                        >
-                          {val}
-                        </span>
-                      );
-                    }
-
-                    if (f.key === "link" && val) {
-                      return (
-                        <a key={f.key} href={val} target="_blank" rel="noreferrer"
-                           style={{ fontSize: 11, color: "#93C5FD" }}>
-                          {val}
-                        </a>
-                      );
-                    }
-
+                  if (f.type === "progress") {
                     return (
-                      <span key={f.key} style={{ fontSize: 11, color: "#94A3B8" }}>
-                        {f.label}: {val}
+                      <div key={f.key} style={{ width: "100%", marginTop: 2 }} onClick={(ev) => ev.stopPropagation()}>
+                        <ProgressBar pct={Number(val) || 0} color={accent} />
+                        <div style={{ fontSize: 11, color: "rgba(244, 244, 244,0.5)", marginTop: 4, display: "flex", alignItems: "center", gap: 8 }}>
+                          {val}% complete
+                          {onUpdate && (
+                            <input
+                              type="range" min={0} max={100} value={val}
+                              onChange={(e) => onUpdate(item.id, { [f.key]: Number(e.target.value) })}
+                              style={{ width: 90 }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (f.key === "status") {
+                    return (
+                      <span
+                        key={f.key}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onUpdate && onUpdate(item.id, { status: nextStatus(val, f.options) });
+                        }}
+                        title={onUpdate ? "Click to advance status" : undefined}
+                        style={{
+                          fontSize: 10.5, fontWeight: 700, padding: "2px 8px", borderRadius: 10,
+                          background: `${STATUS_COLORS[val] || "#535353"}22`,
+                          color: STATUS_COLORS[val] || "#d4d4d4",
+                          cursor: onUpdate ? "pointer" : "default",
+                        }}
+                      >
+                        {val}
                       </span>
                     );
-                  })}
-                </div>
+                  }
 
-                <button
-                  onClick={() => onDelete(item.id)}
-                  style={{ background: "transparent", border: "none", cursor: "pointer", color: "#475569", padding: 4, flexShrink: 0 }}
-                >
-                  <Trash2 size={13} />
-                </button>
+                  if (f.key === "link" && val) {
+                    return (
+                      <a
+                        key={f.key}
+                        href={val}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(ev) => ev.stopPropagation()}
+                        style={{ fontSize: 11.5, color: "#d4d4d4" }}
+                      >
+                        {val}
+                      </a>
+                    );
+                  }
+
+                  return (
+                    <span key={f.key} style={{ fontSize: 11.5, color: "rgba(244, 244, 244,0.55)" }}>
+                      {f.label}: {val}
+                    </span>
+                  );
+                })}
               </div>
+
+              <button
+                onClick={(ev) => { ev.stopPropagation(); onDelete(item.id); }}
+                style={{ background: "transparent", border: "none", cursor: "pointer", color: "rgba(244, 244, 244,0.45)", padding: 4, flexShrink: 0 }}
+              >
+                <HugeiconsIcon icon={Delete02Icon} size={14} strokeWidth={1.8} />
+              </button>
             </div>
-          ))}
-        </div>
+          )}
+        />
       )}
     </Card>
   );

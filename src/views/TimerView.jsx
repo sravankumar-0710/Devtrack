@@ -22,9 +22,9 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
   const [pendingResult, setPendingResult] = useState(null);
   const [editingCats,   setEditingCats]   = useState(false);
   const [newCatName,    setNewCatName]    = useState("");
-  const [newCatColor,   setNewCatColor]   = useState("#6EE7B7");
+  const [newCatColor,   setNewCatColor]   = useState("#f4f4f4");
 
-  const CAT_COLORS = ["#6EE7B7","#93C5FD","#FCA5A5","#FCD34D","#C4B5FD","#6EE7F7","#F472B6","#34D399","#FB923C","#A78BFA"];
+  const CAT_COLORS = ["#f4f4f4","#d4d4d4","#d4d4d4","#e4e4e4","#a2a2a2","#d4d4d4","#a2a2a2","#f4f4f4","#a2a2a2","#d4d4d4"];
 
   const handleAddCategory = () => {
     if (!newCatName.trim()) return;
@@ -56,7 +56,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
     const msg = newPhase === "work" ? "Break's over — back to focus!" : "Focus session done — take a break!";
     showNotif?.(msg);
   });
-  const phaseColors = { work: "#FCA5A5", shortBreak: "#6EE7B7", longBreak: "#93C5FD" };
+  const phaseColors = { work: "#d4d4d4", shortBreak: "#f4f4f4", longBreak: "#d4d4d4" };
   const phaseLabels = { work: "FOCUS", shortBreak: "SHORT BREAK", longBreak: "LONG BREAK" };
 
   // ── stopwatch handlers ──────────────────────────────────────────────────────
@@ -156,8 +156,8 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
       {/* Tabs */}
       <div style={{ display: "flex", gap: 8, marginBottom: 24 }}>
         {[
-          { id: "stopwatch", label: "⏱  Stopwatch" },
-          { id: "pomodoro",  label: "🍅  Pomodoro"  },
+          { id: "stopwatch", label: "Stopwatch" },
+          { id: "pomodoro",  label: "Pomodoro"  },
         ].map(({ id, label }) => (
           <button
             key={id}
@@ -170,9 +170,9 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
               fontSize:     12,
               fontWeight:   700,
               letterSpacing: "0.04em",
-              background:   tab === id ? "rgba(110,231,183,0.15)" : "rgba(255,255,255,0.03)",
-              color:        tab === id ? "#6EE7B7" : "#64748B",
-              border:       `1px solid ${tab === id ? "rgba(110,231,183,0.3)" : "rgba(255,255,255,0.07)"}`,
+              background:   tab === id ? "rgba(244, 244, 244,0.15)" : "rgba(255,255,255,0.03)",
+              color:        tab === id ? "#f4f4f4" : "#727272",
+              border:       `1px solid ${tab === id ? "rgba(244, 244, 244,0.3)" : "rgba(255,255,255,0.07)"}`,
               transition:   "all 0.2s",
             }}
           >
@@ -191,7 +191,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
             fontSize:     12,
             fontWeight:   700,
             background:   "rgba(255,255,255,0.03)",
-            color:        "#94A3B8",
+            color:        "#a2a2a2",
             display:      "flex",
             alignItems:   "center",
             gap:          6,
@@ -209,11 +209,11 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
             {/* Category picker */}
             <div style={{ marginBottom: 24 }}>
               <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:8, marginBottom:10 }}>
-                <div style={{ fontSize:10, color:"#64748B", letterSpacing:"0.08em", fontWeight:700 }}>ACTIVITY</div>
+                <div style={{ fontSize:10, color:"#727272", letterSpacing:"0.08em", fontWeight:700 }}>ACTIVITY</div>
                 {!timer.isRunning && (
                   <button
                     onClick={() => setEditingCats((e) => !e)}
-                    style={{ background:"transparent", border:`1px solid ${editingCats?"rgba(110,231,183,0.4)":"rgba(255,255,255,0.1)"}`, borderRadius:6, padding:"2px 8px", color:editingCats?"#6EE7B7":"#475569", cursor:"pointer", fontSize:10, fontFamily:"inherit", fontWeight:700 }}
+                    style={{ background:"transparent", border:`1px solid ${editingCats?"rgba(244, 244, 244,0.4)":"rgba(255,255,255,0.1)"}`, borderRadius:6, padding:"2px 8px", color:editingCats?"#f4f4f4":"#535353", cursor:"pointer", fontSize:10, fontFamily:"inherit", fontWeight:700 }}
                   >
                     {editingCats ? "✓ DONE" : "✎ EDIT"}
                   </button>
@@ -229,7 +229,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                         borderRadius: 20,
                         border:       `1px solid ${timer.sessionMeta.categoryId === c.id ? c.color : "rgba(255,255,255,0.1)"}`,
                         background:   timer.sessionMeta.categoryId === c.id ? `${c.color}22` : "transparent",
-                        color:        timer.sessionMeta.categoryId === c.id ? c.color : "#64748B",
+                        color:        timer.sessionMeta.categoryId === c.id ? c.color : "#727272",
                         cursor:       (timer.isRunning || editingCats) ? "default" : "pointer",
                         fontSize:     12, fontFamily:"inherit", fontWeight:600, transition:"all 0.15s",
                       }}
@@ -246,9 +246,9 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                         }}
                         style={{
                           position:"absolute", right:6, top:"50%", transform:"translateY(-50%)",
-                          background:"rgba(252,165,165,0.2)", border:"none", borderRadius:"50%",
+                          background:"rgba(244, 244, 244,0.2)", border:"none", borderRadius:"50%",
                           width:16, height:16, display:"flex", alignItems:"center", justifyContent:"center",
-                          cursor:"pointer", padding:0, color:"#FCA5A5",
+                          cursor:"pointer", padding:0, color:"#d4d4d4",
                         }}
                       >
                         <X size={10} />
@@ -266,14 +266,14 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                     onChange={(e) => setNewCatName(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleAddCategory()}
                     placeholder="New activity name…"
-                    style={{ background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.12)", borderRadius:8, padding:"6px 12px", color:"#E2E8F0", fontSize:12, fontFamily:"inherit", outline:"none", width:180 }}
+                    style={{ background:"rgba(255,255,255,0.06)", border:"1px solid rgba(255,255,255,0.12)", borderRadius:8, padding:"6px 12px", color:"#f4f4f4", fontSize:12, fontFamily:"inherit", outline:"none", width:180 }}
                   />
                   <div style={{ display:"flex", gap:4 }}>
                     {CAT_COLORS.map((col) => (
                       <div key={col} onClick={() => setNewCatColor(col)} style={{ width:18, height:18, borderRadius:"50%", background:col, cursor:"pointer", border: newCatColor===col?"2px solid #fff":"2px solid transparent", transition:"border 0.1s" }} />
                     ))}
                   </div>
-                  <button onClick={handleAddCategory} style={{ background:"rgba(110,231,183,0.15)", border:"1px solid rgba(110,231,183,0.3)", borderRadius:8, padding:"6px 12px", color:"#6EE7B7", cursor:"pointer", fontSize:12, fontFamily:"inherit", fontWeight:700, display:"flex", alignItems:"center", gap:4 }}>
+                  <button onClick={handleAddCategory} style={{ background:"rgba(244, 244, 244,0.15)", border:"1px solid rgba(244, 244, 244,0.3)", borderRadius:8, padding:"6px 12px", color:"#f4f4f4", cursor:"pointer", fontSize:12, fontFamily:"inherit", fontWeight:700, display:"flex", alignItems:"center", gap:4 }}>
                     <Plus size={12} /> ADD
                   </button>
                 </div>
@@ -282,7 +282,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
 
             {/* Project picker */}
             <div style={{ marginBottom: 24 }}>
-              <div style={{ fontSize: 10, color: "#64748B", letterSpacing: "0.08em", marginBottom: 8, fontWeight: 700 }}>
+              <div style={{ fontSize: 10, color: "#727272", letterSpacing: "0.08em", marginBottom: 8, fontWeight: 700 }}>
                 PROJECT (OPTIONAL)
               </div>
               <select
@@ -291,7 +291,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                 disabled={timer.isRunning}
                 style={{
                   background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)",
-                  borderRadius: 8, color: "#E2E8F0", fontFamily: "inherit", fontSize: 13,
+                  borderRadius: 8, color: "#f4f4f4", fontFamily: "inherit", fontSize: 13,
                   padding: "8px 12px", width: "60%", outline: "none",
                   cursor: timer.isRunning ? "default" : "pointer",
                 }}
@@ -308,7 +308,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
               style={{
                 fontSize:      72,
                 fontWeight:    700,
-                color:         timer.isRunning ? "#6EE7B7" : "#fff",
+                color:         timer.isRunning ? "#f4f4f4" : "#fff",
                 letterSpacing: "-0.02em",
                 lineHeight:    1,
                 marginBottom:  32,
@@ -322,12 +322,12 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
             {/* Controls */}
             <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
               {!timer.isRunning ? (
-                <ActionBtn color="#6EE7B7" onClick={handleStart}>
+                <ActionBtn color="#f4f4f4" onClick={handleStart}>
                   <Play size={18} fill="#000" /> START
                 </ActionBtn>
               ) : (
                 <>
-                  <ActionBtn color="#FCA5A5" onClick={handleStop}>
+                  <ActionBtn color="#d4d4d4" onClick={handleStop}>
                     <Square size={16} fill="#000" /> STOP
                   </ActionBtn>
                   <button
@@ -337,7 +337,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                       display: "flex", alignItems: "center", gap: 8,
                       padding: "0 20px", height: 48, borderRadius: 10,
                       border: "1px solid rgba(255,255,255,0.12)", background: "transparent",
-                      color: "#94A3B8", fontWeight: 700, fontSize: 13, cursor: "pointer",
+                      color: "#a2a2a2", fontWeight: 700, fontSize: 13, cursor: "pointer",
                     }}
                   >
                     <PictureInPicture2 size={16} /> POP OUT
@@ -360,7 +360,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                   border:     "1px solid rgba(255,255,255,0.1)",
                   borderRadius: 8,
                   padding:    "10px 12px",
-                  color:      "#E2E8F0",
+                  color:      "#f4f4f4",
                   fontSize:   13,
                   fontFamily: "inherit",
                   resize:     "none",
@@ -375,19 +375,19 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                 style={{
                   marginTop:    24,
                   padding:      "16px 20px",
-                  background:   "rgba(110,231,183,0.08)",
-                  border:       "1px solid rgba(110,231,183,0.2)",
+                  background:   "rgba(244, 244, 244,0.08)",
+                  border:       "1px solid rgba(244, 244, 244,0.2)",
                   borderRadius: 10,
                   textAlign:    "left",
                 }}
               >
-                <div style={{ fontSize: 11, color: "#6EE7B7", fontWeight: 700, marginBottom: 8 }}>SAVE SESSION?</div>
-                <div style={{ fontSize: 13, color: "#94A3B8", marginBottom: 12 }}>
+                <div style={{ fontSize: 11, color: "#f4f4f4", fontWeight: 700, marginBottom: 8 }}>SAVE SESSION?</div>
+                <div style={{ fontSize: 13, color: "#a2a2a2", marginBottom: 12 }}>
                   Duration: <strong style={{ color: "#fff" }}>{fmtDuration(pendingResult.duration)}</strong>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <ActionBtn color="#6EE7B7" onClick={handleConfirm} small>✓ SAVE</ActionBtn>
-                  <ActionBtn color="#475569" onClick={() => setPendingResult(null)} small>DISCARD</ActionBtn>
+                  <ActionBtn color="#f4f4f4" onClick={handleConfirm} small>✓ SAVE</ActionBtn>
+                  <ActionBtn color="#535353" onClick={() => setPendingResult(null)} small>DISCARD</ActionBtn>
                 </div>
               </div>
             )}
@@ -403,8 +403,8 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                 display: "flex", alignItems: "center", justifyContent: "center",
                 width: 32, height: 32, borderRadius: 8,
                 border: "1px solid rgba(255,255,255,0.1)",
-                background: showPomoSettings ? "rgba(110,231,183,0.12)" : "transparent",
-                color: showPomoSettings ? "#6EE7B7" : "#64748B", cursor: "pointer",
+                background: showPomoSettings ? "rgba(244, 244, 244,0.12)" : "transparent",
+                color: showPomoSettings ? "#f4f4f4" : "#727272", cursor: "pointer",
               }}
             >
               <Settings2 size={15} />
@@ -422,7 +422,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                   { key: "longBreak",  label: "LONG BREAK" },
                 ].map(({ key, label }) => (
                   <div key={key} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                    <span style={{ fontSize: 9, color: "#64748B", fontWeight: 700, letterSpacing: "0.05em" }}>{label}</span>
+                    <span style={{ fontSize: 9, color: "#727272", fontWeight: 700, letterSpacing: "0.05em" }}>{label}</span>
                     <input
                       type="number"
                       min={1}
@@ -440,13 +440,13 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                         fontSize: 13, fontWeight: 700, fontFamily: "inherit",
                       }}
                     />
-                    <span style={{ fontSize: 9, color: "#334155" }}>min</span>
+                    <span style={{ fontSize: 9, color: "#404040" }}>min</span>
                   </div>
                 ))}
               </div>
             )}
 
-            <div style={{ fontSize: 10, color: "#64748B", letterSpacing: "0.08em", marginBottom: 8, fontWeight: 700 }}>
+            <div style={{ fontSize: 10, color: "#727272", letterSpacing: "0.08em", marginBottom: 8, fontWeight: 700 }}>
               {phaseLabels[pomodoro.phase]}
             </div>
             <div
@@ -470,13 +470,13 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                 return [0, 1, 2, 3].map((i) => (
                   <div key={i} style={{
                     width: 8, height: 8, borderRadius: "50%",
-                    background: i < filled ? "#6EE7B7" : "rgba(255,255,255,0.08)",
+                    background: i < filled ? "#f4f4f4" : "rgba(255,255,255,0.08)",
                   }} />
                 ));
               })()}
             </div>
 
-            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 20 }}>
+            <div style={{ fontSize: 12, color: "#727272", marginBottom: 20 }}>
               Sessions completed: <strong style={{ color: "#fff" }}>{pomodoro.sessionCount}</strong>
             </div>
 
@@ -487,7 +487,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                 onChange={(e) => timer.setSessionMeta((p) => ({ ...p, categoryId: e.target.value }))}
                 style={{
                   background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)",
-                  borderRadius: 8, color: "#E2E8F0", fontFamily: "inherit", fontSize: 12,
+                  borderRadius: 8, color: "#f4f4f4", fontFamily: "inherit", fontSize: 12,
                   padding: "7px 10px", minWidth: 150, width: "auto", outline: "none", cursor: "pointer",
                 }}
               >
@@ -502,7 +502,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                 onChange={(e) => timer.setSessionMeta((p) => ({ ...p, projectId: e.target.value }))}
                 style={{
                   background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)",
-                  borderRadius: 8, color: "#E2E8F0", fontFamily: "inherit", fontSize: 12,
+                  borderRadius: 8, color: "#f4f4f4", fontFamily: "inherit", fontSize: 12,
                   padding: "7px 10px", minWidth: 150, width: "auto", outline: "none", cursor: "pointer",
                 }}
               >
@@ -519,14 +519,14 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                   <Play size={18} fill="#000" /> START
                 </ActionBtn>
               ) : (
-                <ActionBtn color="#FCD34D" onClick={pomodoro.pause}>
+                <ActionBtn color="#e4e4e4" onClick={pomodoro.pause}>
                   <Pause size={16} fill="#000" /> PAUSE
                 </ActionBtn>
               )}
-              <ActionBtn color="#475569" onClick={pomodoro.skip} small>
+              <ActionBtn color="#535353" onClick={pomodoro.skip} small>
                 <SkipForward size={14} /> SKIP
               </ActionBtn>
-              <ActionBtn color="#475569" onClick={pomodoro.reset} small>
+              <ActionBtn color="#535353" onClick={pomodoro.reset} small>
                 <RefreshCw size={14} /> RESET
               </ActionBtn>
               <button
@@ -536,7 +536,7 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                   display: "flex", alignItems: "center", gap: 8,
                   padding: "0 16px", height: 40, borderRadius: 8,
                   border: "1px solid rgba(255,255,255,0.12)", background: "transparent",
-                  color: "#94A3B8", fontWeight: 700, fontSize: 11, cursor: "pointer",
+                  color: "#a2a2a2", fontWeight: 700, fontSize: 11, cursor: "pointer",
                 }}
               >
                 <PictureInPicture2 size={14} /> POP OUT
@@ -548,19 +548,19 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
         {/* SIDEBAR: today's log */}
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <Card>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "#64748B", marginBottom: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "#727272", marginBottom: 12 }}>
               TODAY'S LOG
             </div>
             <div style={{ fontSize: 22, fontWeight: 700, color: "#fff", marginBottom: 4 }}>
               {fmtDuration(todayTotal)}
             </div>
-            <div style={{ fontSize: 11, color: "#475569" }}>
+            <div style={{ fontSize: 11, color: "#535353" }}>
               {entries.filter((e) => e.date === today()).length} sessions
             </div>
           </Card>
 
           <Card style={{ flex: 1, overflow: "hidden" }}>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "#64748B", marginBottom: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "#727272", marginBottom: 12 }}>
               RECENT
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 360, overflowY: "auto" }}>
@@ -575,17 +575,17 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
                   })() : null;
                   return (
                     <div key={e.id} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", borderRadius:8, background:"rgba(255,255,255,0.02)" }}>
-                      <div style={{ width:8, height:8, borderRadius:"50%", background:cat?.color||"#475569", flexShrink:0 }} />
-                      <span style={{ fontSize:12, color:"#94A3B8", flex:1 }}>{cat?.name}</span>
+                      <div style={{ width:8, height:8, borderRadius:"50%", background:cat?.color||"#535353", flexShrink:0 }} />
+                      <span style={{ fontSize:12, color:"#a2a2a2", flex:1 }}>{cat?.name}</span>
                       <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:1 }}>
-                        {addedAt && <span style={{ fontSize:10, color:"#334155", fontWeight:700 }}>{addedAt}</span>}
+                        {addedAt && <span style={{ fontSize:10, color:"#404040", fontWeight:700 }}>{addedAt}</span>}
                         <span style={{ fontSize:12, fontWeight:700, color:"#fff" }}>{fmtDuration(e.duration)}</span>
                       </div>
                     </div>
                   );
                 })}
               {entries.filter((e) => e.date === today()).length === 0 && (
-                <span style={{ fontSize: 12, color: "#475569" }}>No sessions yet today</span>
+                <span style={{ fontSize: 12, color: "#535353" }}>No sessions yet today</span>
               )}
             </div>
           </Card>

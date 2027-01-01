@@ -12,7 +12,7 @@ const inputStyle = {
   borderRadius: 6,
   padding: "8px 10px",
   fontSize: 12,
-  color: "#E2E8F0",
+  color: "#f4f4f4",
   fontFamily: "inherit",
   outline: "none",
 };
@@ -46,7 +46,7 @@ export function ResourcesView({
       <div className="page-header" style={{ marginBottom: 4 }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-            {tab === "resources" ? <Library size={18} color="#C4B5FD" /> : <Link2 size={18} color="#93C5FD" />}
+            {tab === "resources" ? <Library size={18} color="#a2a2a2" /> : <Link2 size={18} color="#d4d4d4" />}
             <h1 className="page-title">
               Resources &amp; Links
             </h1>
@@ -81,7 +81,7 @@ export function ResourcesView({
             title="Resources"
             fields={RESOURCE_FIELDS}
             items={resources}
-            accent="#C4B5FD"
+            accent="#a2a2a2"
             onAdd={(item) => addItem?.("resources", item)}
             onDelete={(id) => deleteItem?.("resources", id)}
             onUpdate={(id, patch) => updateItem?.("resources", id, patch)}

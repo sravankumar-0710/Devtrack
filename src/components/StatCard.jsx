@@ -43,7 +43,7 @@ export function StatCard({ label, value, sub, color, icon: Icon }) {
         <div
           style={{
             fontSize:      10,
-            color:         "#64748B",
+            color:         "#727272",
             letterSpacing: "0.08em",
             marginTop:     2,
           }}

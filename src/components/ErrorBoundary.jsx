@@ -45,20 +45,20 @@ export class ErrorBoundary extends React.Component {
           padding: "28px 24px",
           borderRadius: 14,
           background: "rgba(255,255,255,0.03)",
-          border: "1px solid rgba(252,165,165,0.28)",
+          border: "1px solid rgba(244, 244, 244,0.28)",
           textAlign: "center",
         }}>
           <div style={{
             width: 44, height: 44, borderRadius: 12, margin: "0 auto 14px",
-            background: "rgba(252,165,165,0.12)",
+            background: "rgba(244, 244, 244,0.12)",
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
-            <AlertTriangle size={20} color="#FCA5A5" />
+            <AlertTriangle size={20} color="#d4d4d4" />
           </div>
           <h2 style={{ fontSize: 16, fontWeight: 700, color: "#fff", margin: "0 0 8px" }}>
             Something went wrong
           </h2>
-          <p style={{ fontSize: 12, color: "#94A3B8", margin: "0 0 18px", lineHeight: 1.55 }}>
+          <p style={{ fontSize: 12, color: "#a2a2a2", margin: "0 0 18px", lineHeight: 1.55 }}>
             {this.state.error?.message || "An unexpected rendering error occurred."}
           </p>
           <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
