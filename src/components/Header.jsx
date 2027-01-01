@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { LogOut, Clock, Flame, HardDrive, TrendingUp, Menu } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { LogOut, Clock, Flame, HardDrive, TrendingUp, Menu, Sun, Moon } from "lucide-react";
 import { NAV_ITEMS, CONSISTENCY_NAV_ITEMS } from "../data/constants";
 
 const VIEW_LABELS = Object.fromEntries(
@@ -15,22 +15,47 @@ function formatClock(date) {
 /**
  * Header — clean full-width monochrome top bar with clickable logo.
  */
-export function Header({ view, setView, streak, user, logout, navMode = "dock", onOpenMenu }) {
+export function Header({ view, setView, streak, user, logout, navMode = "dock", sidebarPinned = false, theme = "dark", onToggleTheme, onOpenMenu }) {
   const [now, setNow] = useState(() => new Date());
+  const [warnOpen, setWarnOpen] = useState(false);
+  const warnRef = useRef(null);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    if (!warnOpen) return;
+    const onKey = (e) => { if (e.key === "Escape") setWarnOpen(false); };
+    const onDown = (e) => {
+      if (warnRef.current && !warnRef.current.contains(e.target)) setWarnOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [warnOpen]);
+
+  const handleThemeClick = () => {
+    if (theme === "dark") {
+      setWarnOpen((v) => !v);
+    } else {
+      setWarnOpen(false);
+      onToggleTheme?.();
+    }
+  };
+
   const { dayStr, timeStr } = formatClock(now);
   const title = VIEW_LABELS[view] || "Dashboard";
 
   return (
     <header className="app-topbar">
-      {/* Left: mobile menu (sidebar mode) or brand logo (dock mode) + active view title + plain date/time */}
+      {/* Left: mobile menu (pinned sidebar) or brand logo (dock / auto-hide sidebar) + active view title */}
       <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
-        {navMode === "sidebar" ? (
+        {navMode === "sidebar" && (
           <button
             className="mobile-menu-btn"
             onClick={onOpenMenu}
@@ -38,7 +63,8 @@ export function Header({ view, setView, streak, user, logout, navMode = "dock", 
           >
             <Menu size={18} />
           </button>
-        ) : (
+        )}
+        {(navMode !== "sidebar" || !sidebarPinned) && (
           <>
             <button
               onClick={() => setView("dashboard")}
@@ -85,6 +111,51 @@ export function Header({ view, setView, streak, user, logout, navMode = "dock", 
         <span className="topbar-meta-pill" style={{ color: streak > 0 ? "var(--red-bright)" : "#737373" }}>
           <Flame size={12} /> {streak}d
         </span>
+
+        {onToggleTheme && (
+          <div ref={warnRef} style={{ position: "relative" }}>
+            <button
+              onClick={handleThemeClick}
+              title={theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+              aria-label={theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+              aria-expanded={warnOpen}
+              className="topbar-action-btn"
+              style={{ padding: 5, display: "flex", alignItems: "center" }}
+            >
+              {theme === "light" ? <Moon size={14} /> : <Sun size={14} />}
+            </button>
+
+            {warnOpen && (
+              <div className="theme-warn-popover" role="dialog" aria-label="Light mode warning">
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: "#ffffff", lineHeight: 1.4, marginBottom: 10 }}>
+                  Your eyes are about to file a complaint.
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    onClick={() => setWarnOpen(false)}
+                    style={{
+                      flex: 1, padding: "6px 8px", borderRadius: 8, cursor: "pointer",
+                      background: "#262626", border: "1px solid #3f3f3f", color: "#e5e5e5",
+                      fontSize: 11.5, fontWeight: 600, fontFamily: "inherit",
+                    }}
+                  >
+                    No thanks
+                  </button>
+                  <button
+                    onClick={() => { setWarnOpen(false); onToggleTheme?.(); }}
+                    style={{
+                      flex: 1, padding: "6px 8px", borderRadius: 8, cursor: "pointer",
+                      background: "var(--red-deep)", border: "1px solid var(--red-crimson)", color: "var(--red-rose)",
+                      fontSize: 11.5, fontWeight: 700, fontFamily: "inherit",
+                    }}
+                  >
+                    Do it
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {view !== "timer" && (
           <button

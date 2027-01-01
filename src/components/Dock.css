@@ -66,16 +66,19 @@
   margin-bottom: 18px;
   pointer-events: none;
   opacity: 0;
-  transform: translateY(24px) scale(0.96);
+  transform: translateY(20px) scale(0.97);
   transition:
-    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.32s cubic-bezier(0.34, 1.32, 0.64, 1);
+    opacity 0.16s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.18s cubic-bezier(0.4, 0, 1, 1);
 }
 
 .dt-dock-root-open .dt-dock-wrap {
   pointer-events: auto;
   opacity: 1;
   transform: translateY(0) scale(1);
+  transition:
+    opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.24s cubic-bezier(0.34, 1.32, 0.64, 1);
 }
 
 .dt-dock {

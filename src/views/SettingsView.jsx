@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Plus, Check, Download, Upload, Trash2, AlertTriangle, Database, Shield, Bell, BellOff, PanelLeft, PanelBottom, Pin, CalendarDays, RotateCcw } from "lucide-react";
+import { Plus, Check, Download, Upload, Trash2, AlertTriangle, Database, Shield, Bell, BellOff, PanelLeft, PanelBottom, Pin, CalendarDays, RotateCcw, Sun, Moon } from "lucide-react";
 import { Card } from "../components/Card";
 import { PRESET_CATEGORIES, PRESET_PROJECTS, DEFAULT_GOALS } from "../data/constants";
 import { fmtDuration } from "../utils/helpers";
@@ -18,6 +18,8 @@ export function SettingsView({
   addActivityGoal, updateActivityGoal, deleteActivityGoal,
   showNotif, onRestore, navMode = "dock", setNavMode,
   dockPinned = false, setDockPinned,
+  sidebarPinned = false, setSidebarPinned,
+  theme = "dark", toggleTheme,
   planStartDate, updatePlanStartDate,
 }) {
   return (
@@ -36,6 +38,10 @@ export function SettingsView({
           setNavMode={setNavMode}
           dockPinned={dockPinned}
           setDockPinned={setDockPinned}
+          sidebarPinned={sidebarPinned}
+          setSidebarPinned={setSidebarPinned}
+          theme={theme}
+          toggleTheme={toggleTheme}
           showNotif={showNotif}
         />
       )}
@@ -57,7 +63,8 @@ export function SettingsView({
   );
 }
 
-function NavigationSection({ navMode, setNavMode, dockPinned, setDockPinned, showNotif }) {
+function NavigationSection({ navMode, setNavMode, dockPinned, setDockPinned, sidebarPinned, setSidebarPinned, theme, toggleTheme, showNotif }) {
+  const [lightWarnOpen, setLightWarnOpen] = useState(false);
   const options = [
     {
       id: "dock",
@@ -167,6 +174,99 @@ function NavigationSection({ navMode, setNavMode, dockPinned, setDockPinned, sho
           >
             {dockPinned ? "PINNED" : "AUTO-HIDE"}
           </button>
+        </div>
+      )}
+
+      {navMode === "sidebar" && setSidebarPinned && (
+        <div style={{
+          display:"flex", alignItems:"center", justifyContent:"space-between", gap:12,
+          marginTop:14, padding:"12px 14px", borderRadius:10,
+          background:"rgba(255,255,255,0.025)", border:"1px solid rgba(255,255,255,0.06)",
+        }}>
+          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+            <Pin size={14} color={sidebarPinned ? "var(--red-rose)" : "var(--text-secondary)"} />
+            <div>
+              <div style={{ fontSize:13, fontWeight:600, color:"#f4f4f4" }}>Pin Aside Sidebar</div>
+              <div style={{ fontSize:11.5, color:"var(--text-muted)" }}>Keep the sidebar docked open instead of auto-hiding at the left edge</div>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              const next = !sidebarPinned;
+              setSidebarPinned(next);
+              showNotif?.(next ? "Sidebar pinned" : "Sidebar set to auto-hide", "info");
+            }}
+            style={{
+              padding:"6px 14px", borderRadius:8, cursor:"pointer", fontSize:11.5, fontWeight:700, fontFamily:"inherit",
+              background: sidebarPinned ? "var(--red-deep)" : "rgba(255,255,255,0.05)",
+              border: sidebarPinned ? "1px solid var(--red-crimson)" : "1px solid rgba(255,255,255,0.1)",
+              color: sidebarPinned ? "var(--red-rose)" : "#e5e5e5",
+            }}
+          >
+            {sidebarPinned ? "PINNED" : "AUTO-HIDE"}
+          </button>
+        </div>
+      )}
+
+      {toggleTheme && (
+        <div style={{
+          display:"flex", alignItems:"center", justifyContent:"space-between", gap:12,
+          marginTop:14, padding:"12px 14px", borderRadius:10,
+          background:"rgba(255,255,255,0.025)", border:"1px solid rgba(255,255,255,0.06)",
+        }}>
+          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+            {theme === "light" ? <Sun size={14} color="var(--red-rose)" /> : <Moon size={14} color="var(--text-secondary)" />}
+            <div>
+              <div style={{ fontSize:13, fontWeight:600, color:"#f4f4f4" }}>Appearance</div>
+              <div style={{ fontSize:11.5, color:"var(--text-muted)" }}>Negative light mode flips black &amp; white while keeping studio red &amp; photo colors</div>
+            </div>
+          </div>
+          <div style={{ position:"relative" }}>
+            <button
+              onClick={() => {
+                if (theme === "dark") setLightWarnOpen((v) => !v);
+                else { setLightWarnOpen(false); toggleTheme(); }
+              }}
+              style={{
+                padding:"6px 14px", borderRadius:8, cursor:"pointer", fontSize:11.5, fontWeight:700, fontFamily:"inherit",
+                background: theme === "light" ? "var(--red-deep)" : "rgba(255,255,255,0.05)",
+                border: theme === "light" ? "1px solid var(--red-crimson)" : "1px solid rgba(255,255,255,0.1)",
+                color: theme === "light" ? "var(--red-rose)" : "#e5e5e5",
+              }}
+            >
+              {theme === "light" ? "LIGHT" : "DARK"}
+            </button>
+
+            {lightWarnOpen && (
+              <div className="theme-warn-popover" role="dialog" aria-label="Light mode warning">
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: "#ffffff", lineHeight: 1.4, marginBottom: 10 }}>
+                  Your eyes are about to file a complaint.
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    onClick={() => setLightWarnOpen(false)}
+                    style={{
+                      flex: 1, padding: "6px 8px", borderRadius: 8, cursor: "pointer",
+                      background: "#262626", border: "1px solid #3f3f3f", color: "#e5e5e5",
+                      fontSize: 11.5, fontWeight: 600, fontFamily: "inherit",
+                    }}
+                  >
+                    No thanks
+                  </button>
+                  <button
+                    onClick={() => { setLightWarnOpen(false); toggleTheme(); }}
+                    style={{
+                      flex: 1, padding: "6px 8px", borderRadius: 8, cursor: "pointer",
+                      background: "var(--red-deep)", border: "1px solid var(--red-crimson)", color: "var(--red-rose)",
+                      fontSize: 11.5, fontWeight: 700, fontFamily: "inherit",
+                    }}
+                  >
+                    Do it
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </Card>

@@ -94,6 +94,22 @@ function readDockPinned() {
   }
 }
 
+function readSidebarPinned() {
+  try {
+    return localStorage.getItem("devtrack_sidebar_pinned") === "true";
+  } catch {
+    return false;
+  }
+}
+
+function readTheme() {
+  try {
+    return localStorage.getItem("devtrack_theme") === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
 function deterministicColor(str = "") {
   let hash = 0;
   for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
@@ -116,8 +132,31 @@ export default function App() {
   const [notification, setNotification] = useState(null);
   const [navMode, setNavModeState] = useState(readNavMode);
   const [dockPinned, setDockPinnedState] = useState(readDockPinned);
+  const [sidebarPinned, setSidebarPinnedState] = useState(readSidebarPinned);
+  const [theme, setThemeState] = useState(readTheme);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const setTheme = useCallback((next) => {
+    setThemeState((prev) => {
+      const resolved = typeof next === "function" ? next(prev) : (next === "light" ? "light" : "dark");
+      document.documentElement.dataset.theme = resolved;
+      try { localStorage.setItem("devtrack_theme", resolved); } catch { /* ignore */ }
+      return resolved;
+    });
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === "light" ? "dark" : "light"));
+  }, [setTheme]);
+
+  const setSidebarPinned = useCallback((val) => {
+    setSidebarPinnedState((prev) => {
+      const next = typeof val === "function" ? val(prev) : !!val;
+      try { localStorage.setItem("devtrack_sidebar_pinned", String(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
 
   const setDockPinned = useCallback((val) => {
     setDockPinnedState((prev) => {
@@ -359,6 +398,8 @@ export default function App() {
     initialTab: initialSubTab,
     navMode, setNavMode,
     dockPinned, setDockPinned,
+    sidebarPinned, setSidebarPinned,
+    theme, setTheme, toggleTheme,
     entries, categories: monoCategories,
     projects: unifiedProjects,
     devProjects: unifiedProjects,
@@ -406,6 +447,8 @@ export default function App() {
             missedDaysCount={missedDaysCount}
             isOpen={sidebarOpen}
             collapsed={sidebarCollapsed}
+            pinned={sidebarPinned}
+            onTogglePin={() => setSidebarPinned((p) => !p)}
             onToggleCollapse={toggleSidebarCollapse}
             onClose={() => setSidebarOpen(false)}
             onSwitchToDock={() => setNavMode("dock")}
@@ -421,6 +464,9 @@ export default function App() {
             user={user}
             logout={logout}
             navMode={navMode}
+            sidebarPinned={sidebarPinned}
+            theme={theme}
+            onToggleTheme={toggleTheme}
             onOpenMenu={() => setSidebarOpen(true)}
           />
 

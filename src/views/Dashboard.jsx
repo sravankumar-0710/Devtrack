@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import {
-  BarChart, Bar, PieChart, Pie, Cell,
+  BarChart, Bar, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import {
@@ -49,17 +49,14 @@ function DurationTooltip({ active, payload, label }) {
   );
 }
 
-function CatTooltip({ active, payload }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div style={{ background: "#191919", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, padding: "8px 12px", fontSize: 12, fontFamily: "inherit", boxShadow: "0 12px 28px rgba(0,0,0,0.5)" }}>
-      <div style={{ color: "rgba(244, 244, 244,0.6)", marginBottom: 4 }}>{payload[0].name}</div>
-      <div style={{ color: "#f4f4f4", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
-    </div>
-  );
-}
-
-const BENTO_PIE_COLORS = ["#ffffff", "#d4d4d4", "#a3a3a3", "#737373", "#525252", "#333333"];
+const RANK_BAR_FILLS = [
+  "linear-gradient(90deg, var(--red-oxblood), var(--red-core), var(--red-bright))",
+  "#f4f4f4",
+  "#b8b8b8",
+  "#8c8c8c",
+  "#666666",
+  "#4a4a4a",
+];
 
 /**
  * Dashboard — lean daily command center without duplicate metrics or
@@ -301,29 +298,81 @@ export function Dashboard({
       id: "chart-category",
       column: "right",
       padding: "24px",
-      content: (
-        <>
-          <SectionLabel>BY CATEGORY</SectionLabel>
-          <ResponsiveContainer width="100%" height={195}>
-            <PieChart>
-              <Pie data={catData} dataKey="value" cx="50%" cy="50%" innerRadius={48} outerRadius={74} paddingAngle={3} stroke="none">
-                {catData.map((entry, idx) => (
-                  <Cell key={entry.name} fill={BENTO_PIE_COLORS[idx % BENTO_PIE_COLORS.length]} fillOpacity={0.9} />
-                ))}
-              </Pie>
-              <Tooltip content={<CatTooltip />} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 6 }}>
-            {catData.slice(0, 6).map((c, idx) => (
-              <span key={c.name} style={{ fontSize: 11.5, color: "rgba(244, 244, 244,0.65)", display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ width: 7, height: 7, borderRadius: "50%", background: BENTO_PIE_COLORS[idx % BENTO_PIE_COLORS.length], display: "inline-block" }} />
-                {c.name}
+      content: (() => {
+        const sorted = [...catData].sort((a, b) => (b.seconds || 0) - (a.seconds || 0));
+        const totalCatSec = sorted.reduce((acc, c) => acc + (c.seconds || 0), 0);
+        const maxCatSec = sorted[0]?.seconds || 1;
+        return (
+          <>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+              <SectionLabel style={{ marginBottom: 0 }}>BY CATEGORY</SectionLabel>
+              <span className="mono-num" style={{ fontSize: 11.5, color: "var(--text-muted)", fontWeight: 600 }}>
+                {fmtDuration(totalCatSec)} total
               </span>
-            ))}
-          </div>
-        </>
-      ),
+            </div>
+
+            {sorted.length === 0 ? (
+              <div style={{ fontSize: 12.5, color: "var(--text-muted)", padding: "18px 0", textAlign: "center" }}>
+                No sessions logged yet.
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+                {sorted.slice(0, 6).map((c, idx) => {
+                  const pct = totalCatSec > 0 ? Math.round(((c.seconds || 0) / totalCatSec) * 100) : 0;
+                  const barW = Math.max(4, Math.round(((c.seconds || 0) / maxCatSec) * 100));
+                  const isTop = idx === 0;
+                  return (
+                    <div key={c.name} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                          <span
+                            className="mono-num"
+                            style={{
+                              fontSize: 9.5,
+                              fontWeight: 700,
+                              padding: "1px 5px",
+                              borderRadius: 4,
+                              flexShrink: 0,
+                              background: isTop ? "var(--red-deep)" : "rgba(255,255,255,0.05)",
+                              border: isTop ? "1px solid var(--red-crimson)" : "1px solid rgba(255,255,255,0.08)",
+                              color: isTop ? "var(--red-rose)" : "var(--text-muted)",
+                            }}
+                          >
+                            0{idx + 1}
+                          </span>
+                          <span style={{
+                            fontSize: 12.5,
+                            fontWeight: isTop ? 700 : 500,
+                            color: isTop ? "#ffffff" : "#e5e5e5",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}>
+                            {c.name}
+                          </span>
+                        </div>
+                        <span className="mono-num" style={{ fontSize: 11.5, color: isTop ? "#ffffff" : "var(--text-secondary)", flexShrink: 0 }}>
+                          {fmtDuration(c.seconds || 0)}
+                          <span style={{ color: "var(--text-muted)", marginLeft: 6 }}>{pct}%</span>
+                        </span>
+                      </div>
+                      <div style={{ height: 5, borderRadius: 999, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
+                        <div style={{
+                          width: `${barW}%`,
+                          height: "100%",
+                          borderRadius: 999,
+                          background: RANK_BAR_FILLS[idx % RANK_BAR_FILLS.length],
+                          transition: "width 0.45s cubic-bezier(0.22, 1, 0.36, 1)",
+                        }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        );
+      })(),
     },
     {
       id: "readiness",

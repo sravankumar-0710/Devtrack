@@ -202,19 +202,21 @@ export function initClickWaves() {
 
     if (waves.length === 0) return;
 
-    ctx.lineWidth = 1.6;
+    const isLight = document.documentElement.dataset.theme === "light";
+    ctx.lineWidth = isLight ? 3.2 : 1.6;
     for (let wi = 0; wi < waves.length; wi++) {
       const w = waves[wi];
       if (w.alpha < 0.01) continue;
       const cell = getWaveCellPolygon(wi);
       if (!cell || cell.length < 3) continue;
 
-      const inner = Math.max(0, w.r - RING_WIDTH);
+      const inner = Math.max(0, w.r - (isLight ? RING_WIDTH * 1.15 : RING_WIDTH));
+      const a = isLight ? Math.min(1, Math.pow(w.alpha, 0.72)) : w.alpha;
       const grad = ctx.createRadialGradient(w.x, w.y, inner, w.x, w.y, w.r);
       grad.addColorStop(0, "rgba(255,255,255,0)");
-      grad.addColorStop(0.32, `rgba(255,255,255,${(0.14 * w.alpha).toFixed(3)})`);
-      grad.addColorStop(0.66, `rgba(255,255,255,${(0.56 * w.alpha).toFixed(3)})`);
-      grad.addColorStop(0.89, `rgba(255,255,255,${(0.95 * w.alpha).toFixed(3)})`);
+      grad.addColorStop(0.28, `rgba(255,255,255,${((isLight ? 0.36 : 0.14) * a).toFixed(3)})`);
+      grad.addColorStop(0.62, `rgba(255,255,255,${((isLight ? 0.85 : 0.56) * a).toFixed(3)})`);
+      grad.addColorStop(0.88, `rgba(255,255,255,${((isLight ? 1 : 0.95) * a).toFixed(3)})`);
       grad.addColorStop(1, "rgba(255,255,255,0)");
 
       ctx.save();

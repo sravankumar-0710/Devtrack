@@ -7,6 +7,13 @@ import { initScrollReveal } from "./utils/scrollReveal";
 import { initMagicCardGlow } from "./utils/magicCardGlow";
 import { initClickWaves } from "./utils/clickWaves";
 
+try {
+  const savedTheme = localStorage.getItem("devtrack_theme");
+  document.documentElement.dataset.theme = savedTheme === "light" ? "light" : "dark";
+} catch {
+  document.documentElement.dataset.theme = "dark";
+}
+
 initScrollReveal();
 initMagicCardGlow();
 initClickWaves();

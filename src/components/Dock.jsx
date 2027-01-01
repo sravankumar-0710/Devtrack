@@ -104,14 +104,14 @@ export default function Dock({
     if (moreOpenRef.current || pinnedRef.current) return;
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     hideTimerRef.current = setTimeout(() => {
-      if (!pinnedRef.current) {
+      if (!pinnedRef.current && !moreOpenRef.current) {
         setVisible(false);
         resetTransforms();
       }
-    }, 260);
+    }, 65);
   };
 
-  // Reveal dock automatically when pointer moves close to the bottom edge (attached ONCE)
+  // Reveal dock near bottom edge; hide with a brief, smooth exit transition
   useEffect(() => {
     const onMove = (e) => {
       if (pinnedRef.current) return;
@@ -126,14 +126,16 @@ export default function Dock({
           if (!s) { try { localStorage.setItem("devtrack_dock_seen", "1"); } catch { /* ignore */ } }
           return true;
         });
-      } else if (!moreOpenRef.current && fromBottom > 125 && wrapRef.current && !wrapRef.current.contains(e.target)) {
-        if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-        hideTimerRef.current = setTimeout(() => {
-          if (!pinnedRef.current) {
-            setVisible(false);
-            itemRefs.current.forEach((el) => { if (el) el.style.transform = ""; });
-          }
-        }, 260);
+      } else if (!moreOpenRef.current && wrapRef.current && !wrapRef.current.contains(e.target)) {
+        if (!hideTimerRef.current) {
+          hideTimerRef.current = setTimeout(() => {
+            hideTimerRef.current = null;
+            if (!pinnedRef.current && !moreOpenRef.current) {
+              setVisible(false);
+              itemRefs.current.forEach((el) => { if (el) el.style.transform = ""; });
+            }
+          }, 65);
+        }
       }
     };
     const onDown = (e) => {

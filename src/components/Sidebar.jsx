@@ -1,9 +1,9 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart2, Clock, TrendingUp, Settings,
   Target, Map, Award, StickyNote, Library, GraduationCap,
   CalendarDays, Code2,
-  CalendarRange, X, PanelLeftClose, PanelLeftOpen, PanelBottom,
+  CalendarRange, X, PanelLeftClose, PanelLeftOpen, PanelBottom, Pin, PinOff,
 } from "lucide-react";
 import {
   DashboardSquare01Icon,
@@ -76,10 +76,78 @@ export function Sidebar({
   missedDaysCount = 0,
   isOpen = false,
   collapsed = false,
+  pinned = false,
+  onTogglePin,
   onToggleCollapse,
   onClose,
   onSwitchToDock,
 }) {
+  const asideRef = useRef(null);
+  const hideTimerRef = useRef(null);
+  const pinnedRef = useRef(pinned);
+  const [hoverVisible, setHoverVisible] = useState(false);
+  const [seenHint, setSeenHint] = useState(() => {
+    try { return localStorage.getItem("devtrack_sidebar_seen") === "1"; }
+    catch { return false; }
+  });
+
+  useEffect(() => {
+    pinnedRef.current = pinned;
+  }, [pinned]);
+
+  const markSeen = () => {
+    if (seenHint) return;
+    setSeenHint(true);
+    try { localStorage.setItem("devtrack_sidebar_seen", "1"); } catch { /* ignore */ }
+  };
+
+  const reveal = () => {
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    setHoverVisible(true);
+    markSeen();
+  };
+
+  const scheduleHide = () => {
+    if (pinnedRef.current) return;
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => {
+      if (!pinnedRef.current) setHoverVisible(false);
+    }, 65);
+  };
+
+  // Auto-reveal near left edge; hide with a brief, smooth exit transition
+  useEffect(() => {
+    const onMove = (e) => {
+      if (pinnedRef.current) return;
+      if (e.clientX <= 24) {
+        if (hideTimerRef.current) {
+          clearTimeout(hideTimerRef.current);
+          hideTimerRef.current = null;
+        }
+        setHoverVisible((v) => (v ? v : true));
+        setSeenHint((s) => {
+          if (!s) { try { localStorage.setItem("devtrack_sidebar_seen", "1"); } catch { /* ignore */ } }
+          return true;
+        });
+      } else if (asideRef.current && !asideRef.current.contains(e.target)) {
+        if (!hideTimerRef.current) {
+          hideTimerRef.current = setTimeout(() => {
+            hideTimerRef.current = null;
+            if (!pinnedRef.current) setHoverVisible(false);
+          }, 65);
+        }
+      }
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    };
+  }, []);
+
   const pct = dailyGoalSeconds > 0
     ? Math.min(100, Math.round((todaySeconds / dailyGoalSeconds) * 100))
     : 0;
@@ -88,7 +156,10 @@ export function Sidebar({
   const handleSelect = (id) => {
     setView(id);
     onClose?.();
+    if (!pinned) setHoverVisible(false);
   };
+
+  const effectiveCollapsed = pinned && collapsed;
 
   const branchedItems = useMemo(() => [
     {
@@ -133,8 +204,23 @@ export function Sidebar({
     <>
       {isOpen && <div className="sidebar-backdrop" onClick={onClose} />}
 
-      <aside className={`app-sidebar ${isOpen ? "app-sidebar-open" : ""} ${collapsed ? "app-sidebar-collapsed" : ""}`}>
-        {/* Brand Header + Retract Toggle */}
+      {/* Left-edge auto-hide trigger strip & resting handle when unpinned */}
+      {!pinned && (
+        <>
+          <div className="dt-sidebar-trigger" onPointerEnter={reveal} aria-hidden="true" />
+          <div className={`dt-sidebar-handle ${hoverVisible ? "dt-sidebar-handle-hidden" : ""}`} aria-hidden="true">
+            {!seenHint && <span className="dt-sidebar-hint">Hover for menu</span>}
+          </div>
+        </>
+      )}
+
+      <aside
+        ref={asideRef}
+        onPointerEnter={() => { if (!pinned) reveal(); }}
+        onPointerLeave={() => { if (!pinned) scheduleHide(); }}
+        className={`app-sidebar ${isOpen ? "app-sidebar-open" : ""} ${effectiveCollapsed ? "app-sidebar-collapsed" : ""} ${!pinned ? "app-sidebar-autohide" : ""} ${!pinned && hoverVisible ? "app-sidebar-autohide-open" : ""}`}
+      >
+        {/* Brand Header + Pin & Retract Toggles */}
         <div className="sidebar-brand">
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, overflow: "hidden" }}>
             <button
@@ -155,20 +241,35 @@ export function Sidebar({
                 DEVTRACK
                 <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--red-core)", boxShadow: "0 0 8px var(--red-bright)" }} />
               </div>
-              <div style={{ fontSize: 11, color: "#727272", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 Productivity Tracker
               </div>
             </div>
           </div>
 
-          <button
-            className="sidebar-collapse-btn sidebar-hide-collapsed"
-            onClick={onToggleCollapse}
-            title="Collapse sidebar"
-            aria-label="Collapse sidebar"
-          >
-            <PanelLeftClose size={15} />
-          </button>
+          <div className="sidebar-hide-collapsed" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            {onTogglePin && (
+              <button
+                className="sidebar-collapse-btn"
+                onClick={onTogglePin}
+                title={pinned ? "Auto-hide sidebar" : "Pin sidebar open"}
+                aria-label={pinned ? "Auto-hide sidebar" : "Pin sidebar open"}
+                style={pinned ? { color: "var(--red-rose)", borderColor: "var(--red-crimson)" } : undefined}
+              >
+                {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+              </button>
+            )}
+            {pinned && (
+              <button
+                className="sidebar-collapse-btn"
+                onClick={onToggleCollapse}
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+              >
+                <PanelLeftClose size={15} />
+              </button>
+            )}
+          </div>
 
           <button
             className="mobile-close-btn"
@@ -180,7 +281,7 @@ export function Sidebar({
         </div>
 
         {/* Expand button shown cleanly right below logo when collapsed */}
-        {collapsed && (
+        {effectiveCollapsed && (
           <div style={{ padding: "10px 12px 0", display: "flex", justifyContent: "center" }}>
             <button
               className="sidebar-collapse-btn"
@@ -194,7 +295,7 @@ export function Sidebar({
         )}
 
         {/* Scrollable Navigation: BranchedMenu when expanded, crisp icon rail when collapsed */}
-        {collapsed ? (
+        {effectiveCollapsed ? (
           <nav className="sidebar-nav" aria-label="Main navigation">
             {NAV_GROUPS.map((group) => (
               <div key={group.label} className="sidebar-group">
@@ -240,7 +341,7 @@ export function Sidebar({
 
         {/* Pinned Bottom Daily Goal Card + Settings */}
         <div className="sidebar-footer">
-          {collapsed ? (
+          {effectiveCollapsed ? (
             <div
               className="sidebar-goal-mini"
               title={`Daily goal: ${fmtDuration(todaySeconds)} / ${fmtDuration(dailyGoalSeconds)} (${pct}%)`}
@@ -280,7 +381,7 @@ export function Sidebar({
 
           <button
             onClick={() => handleSelect("settings")}
-            title={collapsed ? "Settings" : undefined}
+            title={effectiveCollapsed ? "Settings" : undefined}
             className={`sidebar-nav-item ${view === "settings" ? "sidebar-nav-item-active" : ""}`}
             style={{ marginTop: 8 }}
           >
@@ -291,9 +392,9 @@ export function Sidebar({
           {onSwitchToDock && (
             <button
               onClick={onSwitchToDock}
-              title={collapsed ? "Switch to Dock navigation" : undefined}
+              title={effectiveCollapsed ? "Switch to Dock navigation" : undefined}
               className="sidebar-nav-item"
-              style={{ marginTop: 4, color: "#737373" }}
+              style={{ marginTop: 4, color: "var(--text-muted)" }}
             >
               <PanelBottom size={15} style={{ flexShrink: 0 }} />
               <span className="sidebar-nav-label sidebar-hide-collapsed">Switch to Dock</span>
