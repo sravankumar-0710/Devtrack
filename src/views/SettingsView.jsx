@@ -1,21 +1,51 @@
 import { useState, useRef } from "react";
-import { Plus, Check, Download, Upload, Trash2, AlertTriangle, Database, Shield, Bell, BellOff, PanelLeft, PanelBottom } from "lucide-react";
+import { Plus, Check, Download, Upload, Trash2, AlertTriangle, Database, Shield, Bell, BellOff, PanelLeft, PanelBottom, Pin, CalendarDays, RotateCcw } from "lucide-react";
 import { Card } from "../components/Card";
 import { PRESET_CATEGORIES, PRESET_PROJECTS, DEFAULT_GOALS } from "../data/constants";
 import { fmtDuration } from "../utils/helpers";
+import { todayDayNum } from "../data/curriculum365";
 
-const PALETTE = ["#f4f4f4","#d4d4d4","#bdbdbd","#a3a3a3","#8c8c8c","#737373"];
 const DAYS_FULL  = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+function todayIsoLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 export function SettingsView({
   entries, categories, projects, goals, activityGoals,
-  setGoals, addCategory, deleteCategory, addProject, deleteProject,
+  setGoals,
   addActivityGoal, updateActivityGoal, deleteActivityGoal,
   showNotif, onRestore, navMode = "dock", setNavMode,
+  dockPinned = false, setDockPinned,
+  planStartDate, updatePlanStartDate,
 }) {
   return (
-    <div style={{ padding:28, maxWidth:900, margin:"0 auto", display:"flex", flexDirection:"column", gap:24 }}>
-      {setNavMode && <NavigationSection navMode={navMode} setNavMode={setNavMode} showNotif={showNotif} />}
+    <div className="page-shell" style={{ display:"flex", flexDirection:"column", gap:24 }}>
+      <div className="page-header" style={{ marginBottom: 0 }}>
+        <div>
+          <h1 className="page-title">Settings</h1>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3 }}>
+            Navigation layout, 365-day plan schedule, goals, and backups
+          </div>
+        </div>
+      </div>
+      {setNavMode && (
+        <NavigationSection
+          navMode={navMode}
+          setNavMode={setNavMode}
+          dockPinned={dockPinned}
+          setDockPinned={setDockPinned}
+          showNotif={showNotif}
+        />
+      )}
+      {updatePlanStartDate && (
+        <PlanScheduleSection
+          planStartDate={planStartDate}
+          updatePlanStartDate={updatePlanStartDate}
+          showNotif={showNotif}
+        />
+      )}
       <DataSection entries={entries} categories={categories} projects={projects} goals={goals} onRestore={onRestore} showNotif={showNotif} />
       <GoalsSection goals={goals} setGoals={setGoals} showNotif={showNotif} />
       <ActivityGoalsSection
@@ -23,13 +53,11 @@ export function SettingsView({
         addActivityGoal={addActivityGoal} updateActivityGoal={updateActivityGoal} deleteActivityGoal={deleteActivityGoal}
         showNotif={showNotif}
       />
-      <CategoriesSection categories={categories} addCategory={addCategory} deleteCategory={deleteCategory} showNotif={showNotif} />
-      <ProjectsSection   projects={projects} addProject={addProject} deleteProject={deleteProject} showNotif={showNotif} />
     </div>
   );
 }
 
-function NavigationSection({ navMode, setNavMode, showNotif }) {
+function NavigationSection({ navMode, setNavMode, dockPinned, setDockPinned, showNotif }) {
   const options = [
     {
       id: "dock",
@@ -109,6 +137,107 @@ function NavigationSection({ navMode, setNavMode, showNotif }) {
             </button>
           );
         })}
+      </div>
+
+      {navMode === "dock" && setDockPinned && (
+        <div style={{
+          display:"flex", alignItems:"center", justifyContent:"space-between", gap:12,
+          marginTop:14, padding:"12px 14px", borderRadius:10,
+          background:"rgba(255,255,255,0.025)", border:"1px solid rgba(255,255,255,0.06)",
+        }}>
+          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+            <Pin size={14} color={dockPinned ? "var(--red-rose)" : "var(--text-secondary)"} />
+            <div>
+              <div style={{ fontSize:13, fontWeight:600, color:"#f4f4f4" }}>Pin Bottom Dock</div>
+              <div style={{ fontSize:11.5, color:"var(--text-muted)" }}>Keep the dock always visible instead of auto-hiding</div>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              const next = !dockPinned;
+              setDockPinned(next);
+              showNotif?.(next ? "Dock pinned" : "Dock set to auto-hide", "info");
+            }}
+            style={{
+              padding:"6px 14px", borderRadius:8, cursor:"pointer", fontSize:11.5, fontWeight:700, fontFamily:"inherit",
+              background: dockPinned ? "var(--red-deep)" : "rgba(255,255,255,0.05)",
+              border: dockPinned ? "1px solid var(--red-crimson)" : "1px solid rgba(255,255,255,0.1)",
+              color: dockPinned ? "var(--red-rose)" : "#e5e5e5",
+            }}
+          >
+            {dockPinned ? "PINNED" : "AUTO-HIDE"}
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function PlanScheduleSection({ planStartDate, updatePlanStartDate, showNotif }) {
+  const [dateVal, setDateVal] = useState(planStartDate || todayIsoLocal());
+  const [confirmReset, setConfirmReset] = useState(false);
+  const currentDay = todayDayNum(planStartDate);
+  const clamped = Math.max(1, Math.min(365, currentDay));
+
+  const saveDate = async () => {
+    const ok = await updatePlanStartDate(dateVal);
+    if (ok) showNotif?.(`Plan start date set to ${dateVal}`);
+  };
+
+  const restartToday = async () => {
+    const iso = todayIsoLocal();
+    setDateVal(iso);
+    const ok = await updatePlanStartDate(iso);
+    setConfirmReset(false);
+    if (ok) showNotif?.("365-day plan restarted at Day 1 (today)");
+  };
+
+  return (
+    <Card>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap", marginBottom:16 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+          <CalendarDays size={16} color="#f4f4f4" />
+          <SectionTitle style={{ marginBottom:0 }}>365-DAY PLAN SCHEDULE</SectionTitle>
+        </div>
+        <span className="mono-num" style={{ fontSize:11, fontWeight:700, color:"var(--red-rose)", background:"var(--red-deep)", border:"1px solid var(--red-crimson)", padding:"3px 10px", borderRadius:999 }}>
+          DAY {clamped} OF 365
+        </span>
+      </div>
+
+      <div style={{ display:"flex", alignItems:"flex-end", gap:12, flexWrap:"wrap" }}>
+        <Field label="PLAN START DATE" style={{ flex:"0 1 210px" }}>
+          <input
+            type="date"
+            value={dateVal}
+            onChange={(e) => setDateVal(e.target.value)}
+            style={{ background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, padding:"8px 12px", color:"#f4f4f4", fontSize:13, fontFamily:"inherit", width:"100%", outline:"none" }}
+          />
+        </Field>
+        <button onClick={saveDate} style={addBtnStyle("#f4f4f4")}>
+          <Check size={13} /> UPDATE DATE
+        </button>
+        {!confirmReset ? (
+          <button
+            onClick={() => setConfirmReset(true)}
+            className="btn-danger-ghost"
+            style={{ display:"inline-flex", alignItems:"center", gap:6, cursor:"pointer", fontFamily:"inherit", fontWeight:700, fontSize:11.5 }}
+          >
+            <RotateCcw size={13} /> SHIFT START TO TODAY
+          </button>
+        ) : (
+          <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+            <button onClick={restartToday} className="btn-danger-ghost" style={{ cursor:"pointer", fontFamily:"inherit", fontWeight:700, fontSize:11.5 }}>
+              Confirm Day 1 = Today
+            </button>
+            <button onClick={() => setConfirmReset(false)} style={{ background:"transparent", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, padding:"8px 12px", color:"var(--text-secondary)", cursor:"pointer", fontSize:11.5, fontFamily:"inherit" }}>
+              Cancel
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div style={{ marginTop:12, fontSize:12, color:"var(--text-muted)", lineHeight:1.55 }}>
+        Taking a break or starting fresh? Shifting your start date keeps your completed tasks intact and aligns Day 1 with today.
       </div>
     </Card>
   );
@@ -466,95 +595,6 @@ function ActivityGoalsSection({ activityGoals, categories, addActivityGoal, upda
   );
 }
 
-function CategoriesSection({ categories, addCategory, deleteCategory, showNotif }) {
-  const [name, setName] = useState("");
-
-  const handleAdd = () => {
-    if (!name.trim()) return;
-    addCategory({ name: name.trim(), color: PALETTE[categories.length % PALETTE.length], icon: "BookOpen" });
-    setName("");
-    showNotif(`Category "${name.trim()}" added!`);
-  };
-
-  return (
-    <Card>
-      <SectionTitle>CATEGORIES</SectionTitle>
-      <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:16 }}>
-        {categories.map((c) => (
-          <div key={c.id} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"10px 14px", borderRadius:10, border:"1px solid rgba(255,255,255,0.06)", background:"rgba(255,255,255,0.025)" }}>
-            <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-              <div style={{ width:8, height:8, borderRadius:"50%", background:c.color }} />
-              <span style={{ fontSize:13, color:"#e5e5e5", fontWeight:600 }}>{c.name}</span>
-            </div>
-            <button
-              onClick={() => {
-                if (categories.length <= 1) { showNotif("Need at least 1 category", "error"); return; }
-                deleteCategory(c.id);
-                showNotif(`"${c.name}" removed`, "info");
-              }}
-              style={{ background:"transparent", border:"none", cursor:"pointer", color:"#535353", padding:4, borderRadius:4, display:"flex", alignItems:"center", transition:"color 0.15s" }}
-              onMouseEnter={(e) => e.currentTarget.style.color="var(--red-soft)"}
-              onMouseLeave={(e) => e.currentTarget.style.color="#535353"}
-              title="Delete category"
-            >
-              <Trash2 size={13} />
-            </button>
-          </div>
-        ))}
-      </div>
-      <div style={{ display:"flex", gap:10, marginTop:16, alignItems:"flex-end" }}>
-        <Field label="NEW CATEGORY NAME" style={{ flex:1 }}>
-          <TextInput value={name} onChange={setName} placeholder="e.g. System Design" />
-        </Field>
-        <button onClick={handleAdd} style={addBtnStyle("#f4f4f4")}><Plus size={14} /> ADD</button>
-      </div>
-    </Card>
-  );
-}
-
-function ProjectsSection({ projects, addProject, deleteProject, showNotif }) {
-  const [name, setName] = useState("");
-
-  const handleAdd = () => {
-    if (!name.trim()) return;
-    addProject({ name: name.trim(), color: PALETTE[projects.length % PALETTE.length] });
-    setName("");
-    showNotif(`Project "${name.trim()}" added!`);
-  };
-
-  return (
-    <Card>
-      <SectionTitle>PROJECTS</SectionTitle>
-      <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:16 }}>
-        {projects.length === 0 && <span style={{ fontSize:12, color:"#535353" }}>No projects yet.</span>}
-        {projects.map((p) => (
-          <div key={p.id} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"10px 14px", borderRadius:10, background:"rgba(255,255,255,0.025)", border:"1px solid rgba(255,255,255,0.06)" }}>
-            <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-              <div style={{ width:8, height:8, borderRadius:"50%", background:p.color }} />
-              <span style={{ fontSize:13, color:"#e5e5e5", fontWeight:600 }}>{p.name}</span>
-            </div>
-            <button
-              onClick={() => { deleteProject(p.id); showNotif(`"${p.name}" removed`, "info"); }}
-              style={{ background:"transparent", border:"none", cursor:"pointer", color:"#535353", padding:4, borderRadius:4, display:"flex", alignItems:"center", transition:"color 0.15s" }}
-              onMouseEnter={(e) => e.currentTarget.style.color="var(--red-soft)"}
-              onMouseLeave={(e) => e.currentTarget.style.color="#535353"}
-              title="Delete project"
-            >
-              <Trash2 size={13} />
-            </button>
-          </div>
-        ))}
-      </div>
-      <div style={{ display:"flex", gap:10, marginTop:16, alignItems:"flex-end" }}>
-        <Field label="NEW PROJECT NAME" style={{ flex:1 }}>
-          <TextInput value={name} onChange={setName} placeholder="e.g. SecureVault v2" />
-        </Field>
-        <button onClick={handleAdd} style={addBtnStyle("#f4f4f4")}><Plus size={14} /> ADD</button>
-      </div>
-    </Card>
-  );
-}
-
 function ActionButton({ icon: Icon, color, onClick, children }) {
   return (
     <button onClick={onClick} style={{ display:"flex", alignItems:"center", gap:7, padding:"9px 16px", borderRadius:8, border:`1px solid ${color}35`, background:`${color}12`, color, cursor:"pointer", fontSize:11, fontFamily:"inherit", fontWeight:700, letterSpacing:"0.06em", transition:"all 0.15s", whiteSpace:"nowrap" }}>
@@ -564,31 +604,15 @@ function ActionButton({ icon: Icon, color, onClick, children }) {
 }
 
 function SectionTitle({ children, style={} }) {
-  return <div style={{ fontSize:11, fontWeight:700, letterSpacing:"0.08em", color:"#727272", ...style }}>{children}</div>;
+  return <div style={{ fontSize:11, fontWeight:700, letterSpacing:"0.08em", color:"var(--text-muted)", ...style }}>{children}</div>;
 }
 
 function Field({ label, children, style={} }) {
   return (
     <div style={style}>
-      <div style={{ fontSize:10, color:"#535353", letterSpacing:"0.08em", marginBottom:6, fontWeight:700 }}>{label}</div>
+      <div style={{ fontSize:10, color:"var(--text-muted)", letterSpacing:"0.08em", marginBottom:6, fontWeight:700 }}>{label}</div>
       {children}
     </div>
-  );
-}
-
-function TextInput({ value, onChange, placeholder }) {
-  return (
-    <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-      style={{ background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, padding:"8px 12px", color:"#f4f4f4", fontSize:13, fontFamily:"inherit", width:"100%", outline:"none" }}
-    />
-  );
-}
-
-function NumberInput({ value, onChange, min, max, step }) {
-  return (
-    <input type="number" value={value} onChange={(e) => onChange(parseFloat(e.target.value))} min={min} max={max} step={step}
-      style={{ background:"rgba(255,255,255,0.05)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:8, padding:"8px 12px", color:"#f4f4f4", fontSize:13, fontFamily:"inherit", width:"100%", outline:"none" }}
-    />
   );
 }
 

@@ -188,7 +188,7 @@ export function Dashboard({
         <KpiCard
           icon={Zap}
           color="#f4f4f4"
-          badge={missedCount > 0 ? `${missedCount} missed` : "On track"}
+          badge={missedCount > 0 ? `${missedCount} to catch up` : "On track"}
           badgeColor={missedCount > 0 ? "#fca5a5" : "#e5e5e5"}
           badgeAlert={missedCount > 0}
           value={<CountUp to={completedDays} duration={900} />}
@@ -820,7 +820,7 @@ function TaskClipboard({ isTrackComplete, toggleTrackComplete }) {
 
         <div style={{ display: "flex", gap: 6 }}>
           <button onClick={() => { setTab("missed"); setLimit(PAGE_SIZE); }} style={clipTabBtn(tab === "missed", "#ef4444")}>
-            Missed ({missedTotal})
+            Catch up ({missedTotal})
           </button>
           <button onClick={() => { setTab("upcoming"); setLimit(PAGE_SIZE); }} style={clipTabBtn(tab === "upcoming", "#f4f4f4")}>
             Upcoming ({upcomingTotal})
@@ -1014,7 +1014,7 @@ function ReadinessSummaryCard({ dsaSolved, githubCommits, missedDays, missedCoun
           border: "1px solid rgba(153, 27, 27, 0.5)",
         }}>
           <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--red-rose)" }}>
-            {missedCount} missed day{missedCount > 1 ? "s" : ""} — catch up when ready
+            {missedCount} day{missedCount > 1 ? "s" : ""} to catch up — take it at your pace
           </span>
           <span style={{ fontSize: 11.5, color: "rgba(244, 244, 244,0.55)" }}>
             {missedDays.slice(0, 5).map((d) => `Day ${d.day}`).join(", ")}

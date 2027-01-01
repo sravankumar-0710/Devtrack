@@ -26,6 +26,7 @@ export function ResourcesView({
   addItem,
   updateItem,
   deleteItem,
+  embedded = false,
 }) {
   const [tab, setTab] = useState("resources"); // resources | links
   const [form, setForm] = useState({ url: "", title: "", description: "" });
@@ -42,21 +43,29 @@ export function ResourcesView({
   };
 
   return (
-    <div className="page-shell">
-      <div className="page-header" style={{ marginBottom: 4 }}>
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-            {tab === "resources" ? <Library size={18} color="#a2a2a2" /> : <Link2 size={18} color="#d4d4d4" />}
-            <h1 className="page-title">
-              Resources &amp; Links
-            </h1>
+    <div className={embedded ? "" : "page-shell"}>
+      <div className="page-header" style={{ marginBottom: 14 }}>
+        {!embedded ? (
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+              {tab === "resources" ? <Library size={18} color="#a2a2a2" /> : <Link2 size={18} color="#d4d4d4" />}
+              <h1 className="page-title">
+                Resources &amp; Links
+              </h1>
+            </div>
+            <SectionTitle style={{ marginBottom: 0 }}>
+              {tab === "resources"
+                ? "Courses, videos, books & reference materials"
+                : "Save links as cards — where they go, and what they teach you"}
+            </SectionTitle>
           </div>
-          <SectionTitle style={{ marginBottom: 0 }}>
+        ) : (
+          <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
             {tab === "resources"
               ? "Courses, videos, books & reference materials"
               : "Save links as cards — where they go, and what they teach you"}
-          </SectionTitle>
-        </div>
+          </div>
+        )}
 
         {/* Segmented tab switcher */}
         <div className="planner-segment">

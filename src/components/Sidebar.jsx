@@ -1,26 +1,39 @@
+import { useMemo } from "react";
 import {
   BarChart2, Clock, TrendingUp, Settings,
   Target, Map, Award, StickyNote, Library, GraduationCap,
-  CalendarDays, Code2, BarChart3,
-  CalendarRange, BookMarked, X, PanelLeftClose, PanelLeftOpen, PanelBottom,
+  CalendarDays, Code2,
+  CalendarRange, X, PanelLeftClose, PanelLeftOpen, PanelBottom,
 } from "lucide-react";
+import {
+  DashboardSquare01Icon,
+  Calendar03Icon,
+  Timer02Icon,
+  CalendarCheckIn01Icon,
+  Route01Icon,
+  SourceCodeIcon,
+  Award01Icon,
+  Mortarboard01Icon,
+  LibraryIcon,
+  Note01Icon,
+  ChartLineData01Icon,
+} from "@hugeicons/core-free-icons";
+import BranchedMenu from "./BranchedMenu";
 import { NAV_ITEMS, CONSISTENCY_NAV_ITEMS } from "../data/constants";
 import { fmtDuration } from "../utils/helpers";
 
 const ICONS = {
   dashboard: BarChart2,
   timer: Clock,
-  reports: TrendingUp,
+  insights: TrendingUp,
   settings: Settings,
   today: CalendarDays,
   allDays: CalendarRange,
-  syllabusResources: BookMarked,
+  library: Library,
   roadmap: Map,
   projects: Code2,
   certifications: Award,
-  resources: Library,
   notes: StickyNote,
-  statistics: BarChart3,
   placement: GraduationCap,
 };
 
@@ -42,11 +55,11 @@ const NAV_GROUPS = [
   },
   {
     label: "LEARNING LIBRARY",
-    items: pick(["syllabusResources", "resources", "notes"]),
+    items: pick(["library", "notes"]),
   },
   {
     label: "ANALYTICS",
-    items: pick(["reports", "statistics"]),
+    items: pick(["insights"]),
   },
 ];
 
@@ -76,6 +89,45 @@ export function Sidebar({
     setView(id);
     onClose?.();
   };
+
+  const branchedItems = useMemo(() => [
+    {
+      label: "Overview & Plan",
+      children: [
+        { value: "dashboard", label: "Dashboard", icon: DashboardSquare01Icon },
+        { value: "today",     label: "Today",     icon: Calendar03Icon },
+        { value: "timer",     label: "Timer",     icon: Timer02Icon },
+        {
+          value: "allDays",
+          label: "All Days",
+          icon: CalendarCheckIn01Icon,
+          badge: missedDaysCount > 0 ? `${missedDaysCount}` : `${completedDaysCount}/365`,
+          badgeAlert: missedDaysCount > 0,
+        },
+      ],
+    },
+    {
+      label: "Career",
+      children: [
+        { value: "roadmap",        label: "Roadmap",        icon: Route01Icon },
+        { value: "projects",       label: "Projects",       icon: SourceCodeIcon },
+        { value: "certifications", label: "Certifications", icon: Award01Icon },
+        { value: "placement",      label: "Placement",      icon: Mortarboard01Icon },
+      ],
+    },
+    {
+      label: "Learning Library",
+      children: [
+        { value: "library", label: "Library", icon: LibraryIcon },
+        { value: "notes",   label: "Notes",   icon: Note01Icon },
+      ],
+    },
+    {
+      value: "insights",
+      label: "Insights",
+      icon: ChartLineData01Icon,
+    },
+  ], [missedDaysCount, completedDaysCount]);
 
   return (
     <>
@@ -141,42 +193,50 @@ export function Sidebar({
           </div>
         )}
 
-        {/* Scrollable Navigation Groups */}
-        <nav className="sidebar-nav" aria-label="Main navigation">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label} className="sidebar-group">
-              <div className="sidebar-group-label sidebar-hide-collapsed">{group.label}</div>
-              {group.items.map(({ id, label }) => {
-                const Icon = ICONS[id] || Target;
-                const active = view === id;
-                const badge = id === "allDays"
-                  ? (missedDaysCount > 0 ? `${missedDaysCount}` : `${completedDaysCount}/365`)
-                  : null;
-                const badgeAlert = id === "allDays" && missedDaysCount > 0;
-
-                return (
-                  <button
-                    key={id}
-                    onClick={() => handleSelect(id)}
-                    title={collapsed ? label : undefined}
-                    className={`sidebar-nav-item ${active ? "sidebar-nav-item-active" : ""}`}
-                  >
-                    <Icon size={15} style={{ flexShrink: 0 }} />
-                    <span className="sidebar-nav-label sidebar-hide-collapsed">{label}</span>
-                    {badge && (
-                      <span
-                        className="sidebar-nav-badge sidebar-hide-collapsed"
-                        style={badgeAlert ? { color: "var(--red-rose)", background: "var(--red-deep)", border: "1px solid var(--red-crimson)" } : undefined}
-                      >
-                        {badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
+        {/* Scrollable Navigation: BranchedMenu when expanded, crisp icon rail when collapsed */}
+        {collapsed ? (
+          <nav className="sidebar-nav" aria-label="Main navigation">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.label} className="sidebar-group">
+                {group.items.map(({ id, label }) => {
+                  const Icon = ICONS[id] || Target;
+                  const active = view === id;
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => handleSelect(id)}
+                      title={label}
+                      className={`sidebar-nav-item ${active ? "sidebar-nav-item-active" : ""}`}
+                    >
+                      <Icon size={15} style={{ flexShrink: 0 }} />
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+        ) : (
+          <div className="sidebar-nav" style={{ padding: "14px 14px 14px 16px" }}>
+            <BranchedMenu
+              items={branchedItems}
+              defaultOpen={[0, 1]}
+              active={view}
+              onSelect={(value) => handleSelect(value)}
+              color="#f5f5f5"
+              accentColor="#ef4444"
+              lineColor="#2e2e2e"
+              width={226}
+              rowHeight={35}
+              indent={36}
+              trunk={13}
+              radius={9}
+              lineWidth={1.5}
+              fontSize={13.5}
+              drawDuration={380}
+              foldDuration={280}
+            />
+          </div>
+        )}
 
         {/* Pinned Bottom Daily Goal Card + Settings */}
         <div className="sidebar-footer">

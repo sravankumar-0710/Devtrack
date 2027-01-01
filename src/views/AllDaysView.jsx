@@ -214,6 +214,7 @@ export function AllDaysView({
 
   const [viewMode, setViewMode] = useState("week"); // week | volume
   const [selectedDayNum, setSelectedDayNum] = useState(clampedToday);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [windowBounds, setWindowBounds] = useState(() => {
     const start = Math.max(0, clampedToday - 1 - WINDOW_OVERSCAN);
     const end = Math.min(365, clampedToday - 1 + 6 + WINDOW_OVERSCAN);
@@ -272,6 +273,7 @@ export function AllDaysView({
     setSelectedDayNum(dayNum);
     setDateInput(dateStr);
     setDayNumInput(String(dayNum));
+    setDrawerOpen(true);
   }, []);
 
   const handleToggleDay = useCallback((dayNum, isDone) => {
@@ -457,12 +459,36 @@ export function AllDaysView({
     });
   }, [syncWindowFromScroll]);
 
-  const shiftDays = (deltaDays) => {
+  const shiftDays = useCallback((deltaDays) => {
     const el = scrollerRef.current;
     if (!el) return;
     const base = animRafRef.current ? targetScrollRef.current : el.scrollLeft;
     startLerp(base + deltaDays * COL_STRIDE);
-  };
+  }, [startLerp]);
+
+  // Keyboard navigation: ArrowLeft/ArrowRight scroll days or step drawer; Esc closes drawer
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "Escape" && drawerOpen) {
+        setDrawerOpen(false);
+        return;
+      }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const delta = e.key === "ArrowRight" ? 1 : -1;
+        if (drawerOpen) {
+          e.preventDefault();
+          setSelectedDayNum((prev) => Math.max(1, Math.min(365, prev + delta)));
+        } else if (viewMode === "week") {
+          e.preventDefault();
+          shiftDays(delta * 2);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen, viewMode, shiftDays]);
 
   const jumpToDayNumber = (raw) => {
     const parsed = parseInt(raw, 10);
@@ -635,7 +661,7 @@ export function AllDaysView({
             {[
               { id: "all", label: "All" },
               { id: "done", label: "Done" },
-              { id: "missed", label: "Missed" },
+              { id: "missed", label: "Catch up" },
               { id: "upcoming", label: "Upcoming" },
             ].map((f) => (
               <button
@@ -750,17 +776,52 @@ export function AllDaysView({
         )}
       </Card>
 
-      {viewMode === "week" && selectedPlan && (
-        <div className="planner-detail-expand">
-          <DayDetailPanel
-            plan={selectedPlan}
-            done={isDayComplete ? isDayComplete(selectedPlan.day) : !!completedDays[selectedPlan.day]}
-            onMarkDone={() => markDayComplete?.(selectedPlan.day)}
-            onUndo={() => markDayIncomplete?.(selectedPlan.day)}
-            isTrackComplete={isTrackComplete}
-            onToggleTrack={(trackKey) => toggleTrackComplete?.(selectedPlan.day, trackKey)}
-          />
-        </div>
+      {drawerOpen && selectedPlan && (
+        <>
+          <div className="day-drawer-backdrop" onClick={() => setDrawerOpen(false)} />
+          <aside className="day-drawer-panel" role="dialog" aria-modal="true" aria-label={`Day ${selectedPlan.day} details`}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid #242424" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <button
+                  className="planner-icon-btn"
+                  disabled={selectedPlan.day <= 1}
+                  onClick={() => setSelectedDayNum((n) => Math.max(1, n - 1))}
+                  title="Previous day (←)"
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                <span className="mono-num" style={{ fontSize: 12, fontWeight: 700, color: "#e5e5e5", minWidth: 68, textAlign: "center" }}>
+                  Day {selectedPlan.day}
+                </span>
+                <button
+                  className="planner-icon-btn"
+                  disabled={selectedPlan.day >= 365}
+                  onClick={() => setSelectedDayNum((n) => Math.min(365, n + 1))}
+                  title="Next day (→)"
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </div>
+              <button
+                className="planner-icon-btn"
+                onClick={() => setDrawerOpen(false)}
+                title="Close (Esc)"
+                aria-label="Close day detail drawer"
+              >
+                <HugeiconsIcon icon={Cancel01Icon} size={15} strokeWidth={2} />
+              </button>
+            </div>
+            <DayDetailPanel
+              plan={selectedPlan}
+              done={isDayComplete ? isDayComplete(selectedPlan.day) : !!completedDays[selectedPlan.day]}
+              onMarkDone={() => markDayComplete?.(selectedPlan.day)}
+              onUndo={() => markDayIncomplete?.(selectedPlan.day)}
+              isTrackComplete={isTrackComplete}
+              onToggleTrack={(trackKey) => toggleTrackComplete?.(selectedPlan.day, trackKey)}
+              inDrawer
+            />
+          </aside>
+        </>
       )}
     </div>
   );
@@ -768,13 +829,15 @@ export function AllDaysView({
 
 // ─── SUB-COMPONENTS ─────────────────────────────────────────────────────────
 
-function DayDetailPanel({ plan, done, onMarkDone, onUndo, isTrackComplete, onToggleTrack }) {
+function DayDetailPanel({ plan, done, onMarkDone, onUndo, isTrackComplete, onToggleTrack, inDrawer = false }) {
   const date = dateForDay(plan.day);
   const dateLabel = date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", year: "numeric" });
   const dsaResolved = (plan.dsaTopic || []).map(classifyDsaTopic).filter(Boolean);
+  const Wrapper = inDrawer ? "div" : Card;
+  const wrapperProps = inDrawer ? {} : { style: { marginTop: 18, padding: "20px 24px" } };
 
   return (
-    <Card style={{ marginTop: 18, padding: "20px 24px" }}>
+    <Wrapper {...wrapperProps}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
         <div>
           <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#727272", marginBottom: 4 }}>
@@ -792,7 +855,7 @@ function DayDetailPanel({ plan, done, onMarkDone, onUndo, isTrackComplete, onTog
         </button>
       </div>
 
-      <div className="track-grid-4" style={{ marginBottom: 12 }}>
+      <div className={inDrawer ? "" : "track-grid-4"} style={inDrawer ? { display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 } : { marginBottom: 12 }}>
         {TRACK_DEFS.map((t) => (
           <TrackLine
             key={t.key}
@@ -852,11 +915,11 @@ function DayDetailPanel({ plan, done, onMarkDone, onUndo, isTrackComplete, onTog
       )}
 
       {plan.weeklyAssessment?.length > 0 && (
-        <div style={{ fontSize: 12, color: "#a2a2a2" }}>
+        <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
           <b>Weekly Assessment:</b> {cleanText(joinField(plan.weeklyAssessment))}
         </div>
       )}
-    </Card>
+    </Wrapper>
   );
 }
 

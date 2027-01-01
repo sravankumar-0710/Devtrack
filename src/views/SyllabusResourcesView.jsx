@@ -15,7 +15,7 @@ import { CURRICULUM_RESOURCES } from "../data/curriculumResources";
  * editable page) with one click, via the same addItem("resources", ...)
  * mutation that page uses.
  */
-export function SyllabusResourcesView({ resources = [], addItem }) {
+export function SyllabusResourcesView({ resources = [], addItem, embedded = false }) {
   const addedNames = useMemo(
     () => new Set(resources.map((r) => (r.resource || "").trim().toLowerCase())),
     [resources]
@@ -31,16 +31,20 @@ export function SyllabusResourcesView({ resources = [], addItem }) {
   };
 
   return (
-    <div style={{ maxWidth: 980, margin: "0 auto", padding: "28px 24px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-        <BookMarked size={18} color="#f4f4f4" />
-        <h1 style={{ fontSize: 18, fontWeight: 700, color: "#fff", margin: 0 }}>Resources (Syllabus)</h1>
-      </div>
-      <SectionTitle>
-        The platforms the 365-day plan expects you to use for Learn, Practice, and DSA
-      </SectionTitle>
+    <div className={embedded ? "" : "page-shell"}>
+      {!embedded && (
+        <>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+            <BookMarked size={18} color="#f4f4f4" />
+            <h1 className="page-title">Resources (Syllabus)</h1>
+          </div>
+          <SectionTitle>
+            The platforms the 365-day plan expects you to use for Learn, Practice, and DSA
+          </SectionTitle>
+        </>
+      )}
 
-      <div style={{ fontSize: 13.5, color: "#a2a2a2", margin: "6px 0 22px", lineHeight: 1.65 }}>
+      <div style={{ fontSize: 13.5, color: "var(--text-secondary)", margin: embedded ? "0 0 18px" : "6px 0 22px", lineHeight: 1.65 }}>
         When a day just says "15 exercises" or "solve 1 problem" without a link, this is where it's
         meant to come from — the syllabus states these once up front instead of repeating them on
         all 365 days. Click "Add to tracker" to copy any of these into your personal Resources page.

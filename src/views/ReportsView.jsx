@@ -40,7 +40,7 @@ function MonthTooltip({ active, payload, label }) {
   );
 }
 
-export function ReportsView({ entries, categories, projects }) {
+export function ReportsView({ entries, categories, projects, embedded = false }) {
   const [period, setPeriod] = useState("week");
 
   const dailyData      = buildDailyChartData(entries);
@@ -102,7 +102,7 @@ export function ReportsView({ entries, categories, projects }) {
   const tickFmt = (v) => v < 1 ? `${Math.round(v*60)}m` : `${v}h`;
 
   return (
-    <div style={{ padding:28, maxWidth:1100, margin:"0 auto" }}>
+    <div className={embedded ? "" : "page-shell"}>
 
       {/* Header */}
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:24 }}>

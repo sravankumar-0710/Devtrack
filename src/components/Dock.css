@@ -29,10 +29,32 @@
   width: 84px;
   height: 3.5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.18), var(--red-core), rgba(255, 255, 255, 0.18));
-  box-shadow: 0 0 10px rgba(var(--red-rgb), 0.32);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.2), var(--red-core), rgba(255, 255, 255, 0.2));
+  box-shadow: 0 0 10px rgba(var(--red-rgb), 0.35);
   transition: opacity 0.22s ease, transform 0.22s ease;
   pointer-events: none;
+}
+
+.dt-dock-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #141414;
+  border: 1px solid rgba(153, 27, 27, 0.55);
+  color: #e5e5e5;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
+  animation: dockHintPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes dockHintPulse {
+  0%, 100% { opacity: 0.78; transform: translateX(-50%) translateY(0); }
+  50%      { opacity: 1; transform: translateX(-50%) translateY(-2px); }
 }
 
 .dt-dock-root-open .dt-dock-handle {

@@ -26,34 +26,37 @@ import { TimerView }     from "./views/TimerView";
 import { DailyPlanView } from "./views/DailyPlanView";
 
 // Lazy-loaded secondary views (faster mobile initial load)
-const ReportsView           = lazy(() => import("./views/ReportsView").then((m) => ({ default: m.ReportsView })));
-const SettingsView          = lazy(() => import("./views/SettingsView").then((m) => ({ default: m.SettingsView })));
-const AllDaysView           = lazy(() => import("./views/AllDaysView").then((m) => ({ default: m.AllDaysView })));
-const RoadmapView           = lazy(() => import("./views/RoadmapView").then((m) => ({ default: m.RoadmapView })));
-const CertificationsView    = lazy(() => import("./views/CertificationsView").then((m) => ({ default: m.CertificationsView })));
-const NotesView             = lazy(() => import("./views/NotesView").then((m) => ({ default: m.NotesView })));
-const ResourcesView         = lazy(() => import("./views/ResourcesView").then((m) => ({ default: m.ResourcesView })));
-const PlacementView         = lazy(() => import("./views/PlacementView").then((m) => ({ default: m.PlacementView })));
-const ProjectsView          = lazy(() => import("./views/ProjectsView").then((m) => ({ default: m.ProjectsView })));
-const StatisticsView        = lazy(() => import("./views/StatisticsView").then((m) => ({ default: m.StatisticsView })));
-const SyllabusResourcesView = lazy(() => import("./views/SyllabusResourcesView").then((m) => ({ default: m.SyllabusResourcesView })));
+const InsightsView       = lazy(() => import("./views/InsightsView").then((m) => ({ default: m.InsightsView })));
+const LibraryView        = lazy(() => import("./views/LibraryView").then((m) => ({ default: m.LibraryView })));
+const SettingsView       = lazy(() => import("./views/SettingsView").then((m) => ({ default: m.SettingsView })));
+const AllDaysView        = lazy(() => import("./views/AllDaysView").then((m) => ({ default: m.AllDaysView })));
+const RoadmapView        = lazy(() => import("./views/RoadmapView").then((m) => ({ default: m.RoadmapView })));
+const CertificationsView = lazy(() => import("./views/CertificationsView").then((m) => ({ default: m.CertificationsView })));
+const NotesView          = lazy(() => import("./views/NotesView").then((m) => ({ default: m.NotesView })));
+const PlacementView      = lazy(() => import("./views/PlacementView").then((m) => ({ default: m.PlacementView })));
+const ProjectsView       = lazy(() => import("./views/ProjectsView").then((m) => ({ default: m.ProjectsView })));
 
 const VIEW_MAP = {
-  dashboard:         Dashboard,
-  today:             DailyPlanView,
-  timer:             TimerView,
-  reports:           ReportsView,
-  settings:          SettingsView,
-  allDays:           AllDaysView,
-  roadmap:           RoadmapView,
-  projects:          ProjectsView,
-  certifications:    CertificationsView,
-  placement:         PlacementView,
-  syllabusResources: SyllabusResourcesView,
-  resources:         ResourcesView,
-  notes:             NotesView,
-  statistics:        StatisticsView,
+  dashboard:      Dashboard,
+  today:          DailyPlanView,
+  timer:          TimerView,
+  insights:       InsightsView,
+  settings:       SettingsView,
+  allDays:        AllDaysView,
+  roadmap:        RoadmapView,
+  projects:       ProjectsView,
+  certifications: CertificationsView,
+  placement:      PlacementView,
+  library:        LibraryView,
+  notes:          NotesView,
 };
+
+function readInitialTab(hash = window.location.hash) {
+  const raw = (hash || "").replace(/^#\/?/, "").trim().toLowerCase();
+  if (raw === "statistics") return "statistics";
+  if (raw === "syllabus-resources" || raw === "syllabusresources") return "syllabus";
+  return undefined;
+}
 
 function readViewFromHash() {
   const raw = (window.location.hash || "").replace(/^#\/?/, "").trim().toLowerCase();
@@ -83,6 +86,14 @@ function readSidebarCollapsed() {
   }
 }
 
+function readDockPinned() {
+  try {
+    return localStorage.getItem("devtrack_dock_pinned") === "true";
+  } catch {
+    return false;
+  }
+}
+
 function deterministicColor(str = "") {
   let hash = 0;
   for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
@@ -104,8 +115,17 @@ export default function App() {
   const [view, setViewState] = useState(readViewFromHash);
   const [notification, setNotification] = useState(null);
   const [navMode, setNavModeState] = useState(readNavMode);
+  const [dockPinned, setDockPinnedState] = useState(readDockPinned);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const setDockPinned = useCallback((val) => {
+    setDockPinnedState((prev) => {
+      const next = typeof val === "function" ? val(prev) : !!val;
+      try { localStorage.setItem("devtrack_dock_pinned", String(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
 
   const setNavMode = useCallback((mode) => {
     const next = mode === "sidebar" ? "sidebar" : "dock";
@@ -133,8 +153,13 @@ export default function App() {
   }, [showNotif]);
 
   // ── Hash Routing ────────────────────────────────────────────────────────────
+  const [initialSubTab, setInitialSubTab] = useState(() => readInitialTab());
+
   const setView = useCallback((nextView) => {
-    const resolved = VIEW_MAP[nextView] ? nextView : SLUG_TO_VIEW[String(nextView).toLowerCase()] || "dashboard";
+    const rawKey = String(nextView || "").toLowerCase();
+    const mappedTab = rawKey === "statistics" ? "statistics" : (rawKey === "syllabusresources" || rawKey === "syllabus-resources") ? "syllabus" : undefined;
+    setInitialSubTab(mappedTab);
+    const resolved = VIEW_MAP[nextView] ? nextView : SLUG_TO_VIEW[rawKey] || "dashboard";
     const slug = VIEW_SLUGS[resolved] || "dashboard";
     if (window.location.hash !== `#${slug}`) {
       window.location.hash = `#${slug}`;
@@ -143,7 +168,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => setViewState(readViewFromHash());
+    const onHashChange = () => {
+      setInitialSubTab(readInitialTab());
+      setViewState(readViewFromHash());
+    };
     window.addEventListener("hashchange", onHashChange);
     if (!window.location.hash) {
       window.history.replaceState(null, "", `#${VIEW_SLUGS[view] || "dashboard"}`);
@@ -154,7 +182,7 @@ export default function App() {
 
   // ── Auth ────────────────────────────────────────────────────────────────────
   const {
-    user, planStartDate, loading: authLoading, error: authError, notice: authNotice,
+    user, planStartDate, updatePlanStartDate, loading: authLoading, error: authError, notice: authNotice,
     clearMessages, signIn, signUpWithEmail, signInWithEmail, resetPassword, signInLocal, logout,
   } = useAuth();
 
@@ -327,8 +355,10 @@ export default function App() {
   const completedDaysCount = PLAN_365.filter((d) => completedMap[d.day]).length;
 
   const sharedProps = {
-    view, setView, planStartDate,
+    view, setView, planStartDate, updatePlanStartDate,
+    initialTab: initialSubTab,
     navMode, setNavMode,
+    dockPinned, setDockPinned,
     entries, categories: monoCategories,
     projects: unifiedProjects,
     devProjects: unifiedProjects,
@@ -394,7 +424,7 @@ export default function App() {
             onOpenMenu={() => setSidebarOpen(true)}
           />
 
-          <main className="app-content">
+          <main className={`app-content ${navMode === "dock" && dockPinned ? "app-content-dock-pinned" : ""}`}>
             <ErrorBoundary resetKey={view}>
               <Suspense fallback={<ViewFallback />}>
                 <ActiveView {...sharedProps} />
@@ -410,6 +440,8 @@ export default function App() {
             todaySeconds={todaySeconds}
             dailyGoalSeconds={goals.daily || 0}
             missedDaysCount={missedDaysCount}
+            pinned={dockPinned}
+            onTogglePin={() => setDockPinned((p) => !p)}
             onSwitchToSidebar={() => setNavMode("sidebar")}
           />
         )}

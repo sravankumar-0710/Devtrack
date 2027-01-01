@@ -6,7 +6,7 @@ import { PLAN_365, VOLUME_TITLES, DSA_YEAR_TARGET, getTodayPlan, stageLabel } fr
 export function StatisticsView({
   entries = [], streak = 0,
   devProjects = [], certifications = [], roadmapItems = [],
-  weeklyReviews = [], engineState = {},
+  weeklyReviews = [], engineState = {}, embedded = false,
 }) {
   const totalSeconds = entries.reduce((a, e) => a + e.duration, 0);
 
@@ -52,12 +52,16 @@ export function StatisticsView({
   });
 
   return (
-    <div style={{ maxWidth: 980, margin: "0 auto", padding: "28px 24px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-        <BarChart3 size={18} color="#f4f4f4" />
-        <h1 style={{ fontSize: 18, fontWeight: 700, color: "#fff", margin: 0 }}>Statistics</h1>
-      </div>
-      <SectionTitle>The full picture, at a glance</SectionTitle>
+    <div className={embedded ? "" : "page-shell"}>
+      {!embedded && (
+        <>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+            <BarChart3 size={18} color="#f4f4f4" />
+            <h1 className="page-title">Statistics</h1>
+          </div>
+          <SectionTitle>The full picture, at a glance</SectionTitle>
+        </>
+      )}
 
       {/* ── 365-day plan progress ──────────────────────────────────────── */}
       <Card style={{ marginTop: 16, marginBottom: 18 }}>

@@ -258,6 +258,31 @@ export function useAuth() {
     }
   };
 
+  const updatePlanStartDate = useCallback(async (iso) => {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+    applyStartDate(iso);
+    if (!user) return true;
+    if (user.isLocal) {
+      try {
+        const local = readLocalUser() || user;
+        localStorage.setItem(LOCAL_USER_KEY, JSON.stringify({ ...local, planStartDate: iso }));
+      } catch { /* ignore */ }
+      setUser((prev) => (prev ? { ...prev, planStartDate: iso } : prev));
+      return true;
+    }
+    try {
+      await update(ref(db, `users/${user.uid}/profile`), {
+        planStartDate: iso,
+        updatedAt: new Date().toISOString(),
+      });
+      return true;
+    } catch (err) {
+      console.error("Failed to update planStartDate:", err);
+      setError("Could not save start date. Check your connection.");
+      return false;
+    }
+  }, [user, applyStartDate]);
+
   const clearMessages = useCallback(() => {
     setError(null);
     setNotice(null);
@@ -266,6 +291,7 @@ export function useAuth() {
   return {
     user,
     planStartDate,
+    updatePlanStartDate,
     loading,
     error,
     notice,

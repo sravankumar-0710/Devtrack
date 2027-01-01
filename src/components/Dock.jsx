@@ -12,11 +12,10 @@ import {
   Settings01Icon,
   Award01Icon,
   Mortarboard01Icon,
-  BookOpen01Icon,
   LibraryIcon,
   ChartLineData01Icon,
-  BarChartIcon,
   SidebarLeftIcon,
+  PinIcon,
 } from "@hugeicons/core-free-icons";
 import { fmtDuration } from "../utils/helpers";
 import "./Dock.css";
@@ -32,12 +31,10 @@ const PRIMARY_ITEMS = [
 ];
 
 const MORE_ITEMS = [
-  { id: "certifications",    label: "Certifications",       icon: Award01Icon },
-  { id: "placement",         label: "Placement",            icon: Mortarboard01Icon },
-  { id: "syllabusResources", label: "Resources (Syllabus)", icon: BookOpen01Icon },
-  { id: "resources",         label: "Resources & Links",    icon: LibraryIcon },
-  { id: "reports",           label: "Reports",              icon: ChartLineData01Icon },
-  { id: "statistics",        label: "Statistics",           icon: BarChartIcon },
+  { id: "certifications", label: "Certifications", icon: Award01Icon },
+  { id: "placement",      label: "Placement",      icon: Mortarboard01Icon },
+  { id: "library",        label: "Library",        icon: LibraryIcon },
+  { id: "insights",       label: "Insights",       icon: ChartLineData01Icon },
 ];
 
 const MORE_IDS = new Set(MORE_ITEMS.map((i) => i.id));
@@ -52,19 +49,37 @@ export default function Dock({
   todaySeconds = 0,
   dailyGoalSeconds = 0,
   missedDaysCount = 0,
+  pinned = false,
+  onTogglePin,
   onSwitchToSidebar,
 }) {
   const wrapRef = useRef(null);
   const itemRefs = useRef([]);
   const hideTimerRef = useRef(null);
   const moreOpenRef = useRef(false);
+  const pinnedRef = useRef(pinned);
   const scaleRafRef = useRef(0);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(pinned);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [seenHint, setSeenHint] = useState(() => {
+    try { return localStorage.getItem("devtrack_dock_seen") === "1"; }
+    catch { return false; }
+  });
 
   useEffect(() => {
     moreOpenRef.current = moreOpen;
   }, [moreOpen]);
+
+  useEffect(() => {
+    pinnedRef.current = pinned;
+    if (pinned) setVisible(true);
+  }, [pinned]);
+
+  const markSeen = () => {
+    if (seenHint) return;
+    setSeenHint(true);
+    try { localStorage.setItem("devtrack_dock_seen", "1"); } catch { /* ignore */ }
+  };
 
   const pct = dailyGoalSeconds > 0
     ? Math.min(100, Math.round((todaySeconds / dailyGoalSeconds) * 100))
@@ -82,20 +97,24 @@ export default function Dock({
       hideTimerRef.current = null;
     }
     setVisible((v) => (v ? v : true));
+    markSeen();
   };
 
   const scheduleHide = () => {
-    if (moreOpenRef.current) return;
+    if (moreOpenRef.current || pinnedRef.current) return;
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     hideTimerRef.current = setTimeout(() => {
-      setVisible(false);
-      resetTransforms();
+      if (!pinnedRef.current) {
+        setVisible(false);
+        resetTransforms();
+      }
     }, 260);
   };
 
   // Reveal dock automatically when pointer moves close to the bottom edge (attached ONCE)
   useEffect(() => {
     const onMove = (e) => {
+      if (pinnedRef.current) return;
       const fromBottom = window.innerHeight - e.clientY;
       if (fromBottom <= 44) {
         if (hideTimerRef.current) {
@@ -103,11 +122,17 @@ export default function Dock({
           hideTimerRef.current = null;
         }
         setVisible((v) => (v ? v : true));
+        setSeenHint((s) => {
+          if (!s) { try { localStorage.setItem("devtrack_dock_seen", "1"); } catch { /* ignore */ } }
+          return true;
+        });
       } else if (!moreOpenRef.current && fromBottom > 125 && wrapRef.current && !wrapRef.current.contains(e.target)) {
         if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
         hideTimerRef.current = setTimeout(() => {
-          setVisible(false);
-          itemRefs.current.forEach((el) => { if (el) el.style.transform = ""; });
+          if (!pinnedRef.current) {
+            setVisible(false);
+            itemRefs.current.forEach((el) => { if (el) el.style.transform = ""; });
+          }
         }, 260);
       }
     };
@@ -166,13 +191,15 @@ export default function Dock({
   return (
     <div
       ref={wrapRef}
-      className={`dt-dock-root ${visible || moreOpen ? "dt-dock-root-open" : ""}`}
+      className={`dt-dock-root ${pinned || visible || moreOpen ? "dt-dock-root-open" : ""} ${pinned ? "dt-dock-root-pinned" : ""}`}
       aria-label="Bottom navigation dock"
       onPointerEnter={show}
       onPointerLeave={scheduleHide}
     >
       {/* Subtle resting cue handle along the bottom edge */}
-      <div className="dt-dock-handle" aria-hidden="true" />
+      <div className="dt-dock-handle" aria-hidden="true">
+        {!pinned && !seenHint && <span className="dt-dock-hint">Hover for navigation</span>}
+      </div>
 
       {/* Hover trigger zone at bottom */}
       <div className="dt-dock-trigger" aria-hidden="true" />
@@ -209,16 +236,28 @@ export default function Dock({
             </div>
           </div>
 
-          {onSwitchToSidebar && (
-            <button
-              onClick={() => { setMoreOpen(false); onSwitchToSidebar(); }}
-              className="dt-dock-popover-item"
-              style={{ width: "100%", marginTop: 8, justifyContent: "center", borderColor: "#262626", color: "#a3a3a3" }}
-            >
-              <HugeiconsIcon icon={SidebarLeftIcon} size={14} strokeWidth={1.8} />
-              <span>Switch to Sidebar</span>
-            </button>
-          )}
+          <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+            {onTogglePin && (
+              <button
+                onClick={onTogglePin}
+                className="dt-dock-popover-item"
+                style={{ flex: 1, justifyContent: "center", borderColor: pinned ? "rgba(220,38,38,0.45)" : "#262626", color: pinned ? "#fca5a5" : "#c4c4c4" }}
+              >
+                <HugeiconsIcon icon={PinIcon} size={14} strokeWidth={1.8} />
+                <span>{pinned ? "Auto-hide" : "Pin Dock"}</span>
+              </button>
+            )}
+            {onSwitchToSidebar && (
+              <button
+                onClick={() => { setMoreOpen(false); onSwitchToSidebar(); }}
+                className="dt-dock-popover-item"
+                style={{ flex: 1, justifyContent: "center", borderColor: "#262626", color: "#c4c4c4" }}
+              >
+                <HugeiconsIcon icon={SidebarLeftIcon} size={14} strokeWidth={1.8} />
+                <span>Sidebar</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
