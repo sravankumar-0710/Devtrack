@@ -1,5 +1,5 @@
 import { Card } from "../components/Card";
-import { TRACKS } from "../data/curriculum";
+import { TRACKS } from "../engine/missionEngine";
 
 const TRACK_COLORS = {
   fullstack: "#6EE7B7",

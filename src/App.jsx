@@ -1,75 +1,124 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
 
-// Firebase
+// Firebase & hooks
 import { useAuth }            from "./hooks/useAuth";
 import { useFirebaseData }    from "./hooks/useFirebaseData";
 import { useConsistencyData } from "./hooks/useConsistencyData";
-
-// Utils
-import { calcStreak, today } from "./utils/helpers";
-
-// Hooks
+import { useMissionEngine }   from "./hooks/useMissionEngine";
 import { useActivityGoalNotifications } from "./hooks/useActivityGoalNotifications";
 
-// Components
-import { Sidebar }      from "./components/Sidebar";
-import { Header }       from "./components/Header";
-import { Notification } from "./components/Notification";
+// Data & utils
+import { calcStreak, today } from "./utils/helpers";
+import { PROJECT_COLORS, SLUG_TO_VIEW, VIEW_SLUGS } from "./data/constants";
 import { PLAN_365, todayDayNum } from "./data/curriculum365";
 
-// Views
-import { LoginView }    from "./views/LoginView";
-import { Dashboard }    from "./views/Dashboard";
-import { TimerView }    from "./views/TimerView";
-import { ReportsView }  from "./views/ReportsView";
-import { SettingsView } from "./views/SettingsView";
+// Shell components
+import { Sidebar }       from "./components/Sidebar";
+import { Header }        from "./components/Header";
+import { Notification }  from "./components/Notification";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
-// Project Consistency views
-import { RoadmapView }        from "./views/RoadmapView";
-import { CertificationsView } from "./views/CertificationsView";
-import { NotesView }          from "./views/NotesView";
-import { ResourcesView }      from "./views/ResourcesView";
-import { PlacementView }      from "./views/PlacementView";
-import { ProjectsView }       from "./views/ProjectsView";
-import { StatisticsView }     from "./views/StatisticsView";
-import { DailyMissionView }   from "./views/DailyMissionView";
+// Eager views (initial load / most frequent)
+import { LoginView }     from "./views/LoginView";
+import { Dashboard }     from "./views/Dashboard";
+import { TimerView }     from "./views/TimerView";
 import { DailyPlanView } from "./views/DailyPlanView";
-import { AllDaysView } from "./views/AllDaysView";
-import { SyllabusResourcesView } from "./views/SyllabusResourcesView";
-import { useMissionEngine } from "./hooks/useMissionEngine";
+
+// Lazy-loaded secondary views (faster mobile initial load)
+const ReportsView           = lazy(() => import("./views/ReportsView").then((m) => ({ default: m.ReportsView })));
+const SettingsView          = lazy(() => import("./views/SettingsView").then((m) => ({ default: m.SettingsView })));
+const AllDaysView           = lazy(() => import("./views/AllDaysView").then((m) => ({ default: m.AllDaysView })));
+const RoadmapView           = lazy(() => import("./views/RoadmapView").then((m) => ({ default: m.RoadmapView })));
+const CertificationsView    = lazy(() => import("./views/CertificationsView").then((m) => ({ default: m.CertificationsView })));
+const NotesView             = lazy(() => import("./views/NotesView").then((m) => ({ default: m.NotesView })));
+const ResourcesView         = lazy(() => import("./views/ResourcesView").then((m) => ({ default: m.ResourcesView })));
+const PlacementView         = lazy(() => import("./views/PlacementView").then((m) => ({ default: m.PlacementView })));
+const ProjectsView          = lazy(() => import("./views/ProjectsView").then((m) => ({ default: m.ProjectsView })));
+const StatisticsView        = lazy(() => import("./views/StatisticsView").then((m) => ({ default: m.StatisticsView })));
+const SyllabusResourcesView = lazy(() => import("./views/SyllabusResourcesView").then((m) => ({ default: m.SyllabusResourcesView })));
 
 const VIEW_MAP = {
-
-  dashboard: Dashboard,
-  timer:     TimerView,
-  reports:   ReportsView,
-  settings:  SettingsView,
-  // Project Consistency
-  dailyPlan:      DailyPlanView,
-  allDays:        AllDaysView,
+  dashboard:         Dashboard,
+  today:             DailyPlanView,
+  timer:             TimerView,
+  reports:           ReportsView,
+  settings:          SettingsView,
+  allDays:           AllDaysView,
+  roadmap:           RoadmapView,
+  projects:          ProjectsView,
+  certifications:    CertificationsView,
+  placement:         PlacementView,
   syllabusResources: SyllabusResourcesView,
-  dailyMission:   DailyMissionView,
-  roadmap:        RoadmapView,
-  projects:       ProjectsView,
-  certifications: CertificationsView,
-  resources:      ResourcesView,
-  notes:          NotesView,
-  statistics:     StatisticsView,
-  placement:      PlacementView,
+  resources:         ResourcesView,
+  notes:             NotesView,
+  statistics:        StatisticsView,
 };
 
+function readViewFromHash() {
+  const raw = (window.location.hash || "").replace(/^#\/?/, "").trim().toLowerCase();
+  if (!raw) return "dashboard";
+  return SLUG_TO_VIEW[raw] || "dashboard";
+}
+
+function deterministicColor(str = "") {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+  return PROJECT_COLORS[hash % PROJECT_COLORS.length];
+}
+
+function ViewFallback() {
+  return (
+    <div style={{
+      minHeight: 280, display: "flex", alignItems: "center", justifyContent: "center",
+      color: "#64748B", fontSize: 12, fontFamily: "var(--font-mono)",
+    }}>
+      Loading view...
+    </div>
+  );
+}
+
 export default function App() {
-  const [view,             setView]             = useState("dashboard");
-  const [notification,     setNotification]     = useState(null);
-  const [sidebarOpen,      setSidebarOpen]      = useState(false);
+  const [view, setViewState] = useState(readViewFromHash);
+  const [notification, setNotification] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem("devtrack_sidebar_collapsed") === "1"; } catch { return false; }
   });
 
+  // ── Notification helper ─────────────────────────────────────────────────────
+  const showNotif = useCallback((msg, type = "success") => {
+    setNotification({ msg, type });
+    setTimeout(() => setNotification(null), type === "error" ? 4200 : 2800);
+  }, []);
+
+  const handleFirebaseError = useCallback((msg) => {
+    showNotif(msg, "error");
+  }, [showNotif]);
+
+  // ── Hash Routing ────────────────────────────────────────────────────────────
+  const setView = useCallback((nextView) => {
+    const resolved = VIEW_MAP[nextView] ? nextView : SLUG_TO_VIEW[String(nextView).toLowerCase()] || "dashboard";
+    const slug = VIEW_SLUGS[resolved] || "dashboard";
+    if (window.location.hash !== `#${slug}`) {
+      window.location.hash = `#${slug}`;
+    }
+    setViewState(resolved);
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => setViewState(readViewFromHash());
+    window.addEventListener("hashchange", onHashChange);
+    if (!window.location.hash) {
+      window.history.replaceState(null, "", `#${VIEW_SLUGS[view] || "dashboard"}`);
+    }
+    return () => window.removeEventListener("hashchange", onHashChange);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const toggleSidebarCollapse = () => {
     setSidebarCollapsed((prev) => {
       const next = !prev;
-      try { localStorage.setItem("devtrack_sidebar_collapsed", next ? "1" : "0"); } catch {}
+      try { localStorage.setItem("devtrack_sidebar_collapsed", next ? "1" : "0"); } catch { /* ignore storage errors */ }
       return next;
     });
   };
@@ -77,73 +126,139 @@ export default function App() {
   // ── Auth ────────────────────────────────────────────────────────────────────
   const { user, loading: authLoading, signIn, logout } = useAuth();
 
-  // ── Firebase data — only active when user is signed in ─────────────────────
+  // ── Core Firebase data (keyed writes + error callback) ──────────────────────
   const {
-    entries, categories, projects, goals, activityGoals, synced,
+    entries, categories, projects: legacyProjects, goals, activityGoals, synced,
     addEntry, deleteEntry,
     addCategory, deleteCategory,
-    addProject, deleteProject,
+    deleteProject: deleteLegacyProject,
     updateGoals,
     addActivityGoal, updateActivityGoal, deleteActivityGoal,
     onRestore,
-  } = useFirebaseData(user?.uid);
+  } = useFirebaseData(user?.uid, handleFirebaseError);
 
-  // ── Project Consistency data (Goals, Roadmap, Certifications, Habits, etc) ──
+  // ── Consistency data (keyed writes + error callback) ────────────────────────
   const {
-    lifeGoals, habits, certifications, notes, resources, roadmapItems, placementItems,
-    devProjects, studySessions, dailyTasks, weeklyReviews,linkCards,
+    certifications, notes, resources, roadmapItems, placementItems,
+    devProjects, linkCards,
     mission, synced: consistencySynced,
     addItem, updateItem, deleteItem, saveMission,
-  } = useConsistencyData(user?.uid);
-  const engine = useMissionEngine(user?.uid);
-  // ── Activity goal notifications ─────────────────────────────────────────────
-  useActivityGoalNotifications(activityGoals, entries, categories);
+  } = useConsistencyData(user?.uid, handleFirebaseError);
 
-  // ── Notification helper ─────────────────────────────────────────────────────
-  const showNotif = (msg, type = "success") => {
-    setNotification({ msg, type });
-    setTimeout(() => setNotification(null), 2800);
+  // ── Unified 365-day curriculum & readiness engine ───────────────────────────
+  const engine = useMissionEngine(user?.uid, handleFirebaseError);
+
+  // ── Unified Projects (single source of truth) ───────────────────────────────
+  const unifiedProjects = useMemo(() => {
+    const devIds = new Set(devProjects.map((p) => p.id));
+    const normalizedDev = devProjects.map((p) => {
+      const displayName = p.project || p.name || "Untitled Project";
+      return {
+        ...p,
+        name: displayName,
+        project: displayName,
+        color: p.color || deterministicColor(displayName),
+      };
+    });
+    const migratedLegacy = (legacyProjects || [])
+      .filter((p) => !devIds.has(p.id))
+      .map((p) => ({
+        id: p.id,
+        name: p.name || p.project || "Untitled Project",
+        project: p.name || p.project || "Untitled Project",
+        color: p.color || deterministicColor(p.name || p.id),
+        status: p.status || "In Progress",
+        difficulty: p.difficulty || "Intermediate",
+        techStack: p.techStack || "",
+        startDate: p.startDate || "",
+        endDate: p.endDate || "",
+        github: p.github || "",
+        progress: Number(p.progress) || 0,
+        notes: p.notes || "",
+        miniGoals: Array.isArray(p.miniGoals) ? p.miniGoals : [],
+        _legacy: true,
+      }));
+    return [...normalizedDev, ...migratedLegacy];
+  }, [devProjects, legacyProjects]);
+
+  const addProject = (p) => {
+    const displayName = (p.project || p.name || "Untitled Project").trim();
+    addItem("devProjects", {
+      project: displayName,
+      name: displayName,
+      color: p.color || deterministicColor(displayName),
+      status: p.status || "In Progress",
+      difficulty: p.difficulty || "Intermediate",
+      techStack: p.techStack || "",
+      startDate: p.startDate || "",
+      endDate: p.endDate || "",
+      github: p.github || "",
+      progress: Number(p.progress) || 0,
+      notes: p.notes || "",
+      miniGoals: Array.isArray(p.miniGoals) ? p.miniGoals : [],
+    });
   };
 
-  // Wrap mutations to show notifications
-  const handleAddEntry = (entry) => { addEntry(entry);   showNotif("Session recorded!"); };
-  const handleDelete   = (id)    => { deleteEntry(id);   showNotif("Entry deleted", "info"); };
-  const handleGoals    = (g)     => { updateGoals(g);    showNotif("Goals saved!"); };
-  const handleRestore  = (b)     => { onRestore(b);      showNotif(`Restored ${b.entries?.length || 0} sessions!`); };
+  const updateUnifiedProject = (id, patch) => {
+    const existingDev = devProjects.find((p) => p.id === id);
+    if (existingDev) {
+      const displayName = patch.project ?? patch.name ?? existingDev.project ?? existingDev.name;
+      updateItem("devProjects", id, { ...patch, project: displayName, name: displayName });
+      return;
+    }
+    const legacy = unifiedProjects.find((p) => p.id === id);
+    if (legacy) {
+      const rest = { ...legacy };
+      delete rest._legacy;
+      const displayName = patch.project ?? patch.name ?? rest.project;
+      addItem("devProjects", { ...rest, ...patch, project: displayName, name: displayName });
+      deleteLegacyProject(id);
+    }
+  };
 
-  // ── Derived values ──────────────────────────────────────────────────────────
-  const todaySeconds = entries
-    .filter((e) => e.date === today())
-    .reduce((a, b) => a + b.duration, 0);
+  const deleteProject = (id) => {
+    if (devProjects.some((p) => p.id === id)) {
+      deleteItem("devProjects", id);
+    } else {
+      deleteLegacyProject(id);
+    }
+  };
 
-  const weekSeconds = entries
-    .filter((e) => {
-      const d = new Date(); d.setDate(d.getDate() - 6);
-      return e.date >= d.toISOString().slice(0, 10);
-    })
-    .reduce((a, b) => a + b.duration, 0);
+  useActivityGoalNotifications(activityGoals, entries, categories);
 
-  const streak = calcStreak(entries);
+  // Wrapped mutations with toast feedback
+  const handleAddEntry = (entry) => { addEntry(entry); showNotif("Session saved!"); };
+  const handleDelete   = (id)    => { deleteEntry(id); showNotif("Entry deleted", "info"); };
+  const handleGoals    = (g)     => { updateGoals(g); showNotif("Goals updated!"); };
+  const handleRestore  = (b)     => { onRestore(b); showNotif("Backup restored!"); };
 
-  // ── Loading states ──────────────────────────────────────────────────────────
+  // Computed stats
+  const todayStr     = today();
+  const todaySeconds = entries.filter((e) => e.date === todayStr).reduce((a, b) => a + b.duration, 0);
+  const weekCutoff   = new Date(); weekCutoff.setDate(weekCutoff.getDate() - 6);
+  const weekSeconds  = entries.filter((e) => new Date(e.date) >= weekCutoff).reduce((a, b) => a + b.duration, 0);
+  const streak       = calcStreak(entries);
+
   if (authLoading) {
     return (
       <div style={{
         minHeight: "100vh", background: "#0A0A0F",
         display: "flex", alignItems: "center", justifyContent: "center",
-        fontFamily: "'DM Mono', monospace", color: "#64748B", fontSize: 13,
+        fontFamily: "'DM Mono', monospace", color: "#475569", fontSize: 13,
       }}>
-        Loading...
+        Loading DevTrack...
       </div>
     );
   }
 
-  // ── Not signed in → show login ──────────────────────────────────────────────
   if (!user) {
-    return <LoginView signIn={signIn} loading={authLoading} />;
+    return (
+      <ErrorBoundary fullScreen>
+        <LoginView signIn={signIn} loading={authLoading} />
+      </ErrorBoundary>
+    );
   }
 
-  // ── Signed in but data not yet synced ───────────────────────────────────────
   if (!synced || !consistencySynced) {
     return (
       <div style={{
@@ -156,9 +271,7 @@ export default function App() {
     );
   }
 
-  // ── Main app ────────────────────────────────────────────────────────────────
   const ActiveView = VIEW_MAP[view] || Dashboard;
-
   const completedMap       = engine.engineState?.completedDays || {};
   const completedDaysCount = Object.keys(completedMap).length;
   const currentPlanDay     = todayDayNum();
@@ -166,82 +279,82 @@ export default function App() {
 
   const sharedProps = {
     view, setView,
-    entries, categories, projects, goals, activityGoals,
+    entries, categories,
+    projects: unifiedProjects,
+    devProjects: unifiedProjects,
+    goals, activityGoals,
     setGoals:            handleGoals,
     addEntry:            handleAddEntry,
     deleteEntry:         handleDelete,
     addCategory,         deleteCategory,
-    addProject,          deleteProject,
+    addProject,          updateProject: updateUnifiedProject, deleteProject,
     addActivityGoal,     updateActivityGoal, deleteActivityGoal,
     onRestore:           handleRestore,
     todaySeconds, weekSeconds, streak,
     showNotif,
     user, logout,
-    // Project Consistency
-    
-    lifeGoals, habits, certifications, notes, resources, roadmapItems, placementItems,
-    devProjects, studySessions, dailyTasks, weeklyReviews,linkCards,
+    certifications, notes, resources, roadmapItems, placementItems, linkCards,
     mission, saveMission,
     addItem, updateItem, deleteItem,
-        // Mission Engine (365-day plan)
-    todayTopics:      engine.todayTopics,
-    revisionTopics:   engine.revisionTopics,
-    bonus:            engine.bonus,
-    readiness:        engine.readiness,
-    progress:         engine.progress,
-    markComplete:     engine.markComplete,
-    markIncomplete:   engine.markIncomplete,
-    isTopicComplete:  engine.isTopicComplete,
-    toggleTopicComplete: engine.toggleTopicComplete,
-    addDSA:           engine.addDSA,
-    addGithubCommits: engine.addGithubCommits,
-    markDayComplete:   engine.markDayComplete,
-    markDayIncomplete: engine.markDayIncomplete,
-    toggleDayComplete: engine.toggleDayComplete,
-    isDayComplete:     engine.isDayComplete,
+    revisionDays:        engine.revisionDays,
+    bonusDay:            engine.bonusDay,
+    readiness:           engine.readiness,
+    progress:            engine.progress,
+    addDSA:              engine.addDSA,
+    addGithubCommits:    engine.addGithubCommits,
+    markDayComplete:     engine.markDayComplete,
+    markDayIncomplete:   engine.markDayIncomplete,
+    toggleDayComplete:   engine.toggleDayComplete,
+    isDayComplete:       engine.isDayComplete,
     toggleTrackComplete: engine.toggleTrackComplete,
     isTrackComplete:     engine.isTrackComplete,
-    engineState:       engine.engineState,
+    engineState:         engine.engineState,
   };
 
   return (
-    <div className="app-shell">
-      <Notification notification={notification} />
+    <ErrorBoundary fullScreen>
+      <div className="app-shell">
+        <Notification notification={notification} />
 
-      <Sidebar
-        view={view}
-        setView={setView}
-        todaySeconds={todaySeconds}
-        dailyGoalSeconds={goals.daily || 0}
-        completedDaysCount={completedDaysCount}
-        missedDaysCount={missedDaysCount}
-        isOpen={sidebarOpen}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={toggleSidebarCollapse}
-        onClose={() => setSidebarOpen(false)}
-      />
-
-      <div className="app-main">
-        <Header
+        <Sidebar
           view={view}
           setView={setView}
-          streak={streak}
           todaySeconds={todaySeconds}
-          user={user}
-          logout={logout}
-          onOpenMenu={() => setSidebarOpen(true)}
+          dailyGoalSeconds={goals.daily || 0}
+          completedDaysCount={completedDaysCount}
+          missedDaysCount={missedDaysCount}
+          isOpen={sidebarOpen}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={toggleSidebarCollapse}
+          onClose={() => setSidebarOpen(false)}
         />
 
-        <main className="app-content">
-          <ActiveView {...sharedProps} />
-        </main>
-      </div>
+        <div className="app-main">
+          <Header
+            view={view}
+            setView={setView}
+            streak={streak}
+            todaySeconds={todaySeconds}
+            user={user}
+            logout={logout}
+            onOpenMenu={() => setSidebarOpen(true)}
+          />
 
-      <style>{`
-        input[type=number]::-webkit-inner-spin-button,
-        input[type=number]::-webkit-outer-spin-button { opacity: 1; }
-        input, select, textarea { color-scheme: dark; }
-      `}</style>
-    </div>
+          <main className="app-content">
+            <ErrorBoundary resetKey={view}>
+              <Suspense fallback={<ViewFallback />}>
+                <ActiveView {...sharedProps} />
+              </Suspense>
+            </ErrorBoundary>
+          </main>
+        </div>
+
+        <style>{`
+          input[type=number]::-webkit-inner-spin-button,
+          input[type=number]::-webkit-outer-spin-button { opacity: 1; }
+          input, select, textarea { color-scheme: dark; }
+        `}</style>
+      </div>
+    </ErrorBoundary>
   );
 }

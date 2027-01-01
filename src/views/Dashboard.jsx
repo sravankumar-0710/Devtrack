@@ -1,30 +1,27 @@
 import { useState, useMemo } from "react";
 import {
-  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
+  BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import {
-  Clock, Calendar, Flame, Zap, Trash2, Compass, Pencil, Check,
+  Clock, Calendar, Flame, Zap, Trash2, Compass,
   BookOpen, Code2, Brain, Wrench, CalendarDays, CheckCircle2, Circle,
-  Trophy, ClipboardList, Search, X, Award, Target, ExternalLink,
-  Play, ArrowRight,
+  Trophy, ClipboardList, Search, X, Award, Target, Play, ArrowRight,
 } from "lucide-react";
 import { Card }             from "../components/Card";
 import { ActivityGoalCard } from "../components/ActivityGoalCard";
 import {
   fmtDuration, fmtH, today,
-  buildDailyChartData, buildCategoryData, buildMonthlyTrendData, buildMonthDailyData,
+  buildDailyChartData, buildCategoryData,
 } from "../utils/helpers";
 import {
   getTodayPlan, yearProgress, todayDayNum, PLAN_365, dateForDay, joinField, stageLabel, DSA_YEAR_TARGET,
-  PLANNED_CERTIFICATIONS, activeCertifications, nextCertification as nextSyllabusCertification, certStatus,
 } from "../data/curriculum365";
 import { classifyDsaTopic } from "../data/dsaTopicGuide";
 
 const DIFFICULTY_COLORS = { Easy: "#6EE7B7", Medium: "#FCD34D", Hard: "#FCA5A5", Mixed: "#C4B5FD" };
 
-// Map the 4 legacy track keys (kept for Firebase-state backward-compat) onto
-// the real syllabus fields.
+// Map the 4 legacy track keys (kept for Firebase-state backward-compat) onto syllabus fields.
 const TRACK_FIELD = { t1: "learn", t2: "practice", t3: "dsaTopic", t4: "project" };
 function trackContent(plan, key) {
   if (!plan) return "";
@@ -38,24 +35,40 @@ function getGreeting() {
   return "Good evening";
 }
 
+function DurationTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={{ background: "#1E293B", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontFamily: "inherit" }}>
+      <div style={{ color: "#94A3B8", marginBottom: 4 }}>{label}</div>
+      <div style={{ color: "#6EE7B7", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
+    </div>
+  );
+}
+
+function CatTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={{ background: "#1E293B", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontFamily: "inherit" }}>
+      <div style={{ color: "#94A3B8", marginBottom: 4 }}>{payload[0].name}</div>
+      <div style={{ color: payload[0].payload.color, fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
+    </div>
+  );
+}
+
+/**
+ * Dashboard — lean daily command center without duplicate metrics or
+ * cards that already have dedicated pages (Reports, Certifications, Daily Plan).
+ */
 export function Dashboard({
   setView,
-  entries, categories, projects, goals, activityGoals, todaySeconds, weekSeconds, streak, deleteEntry,
-  lifeGoals = [], roadmapItems = [], certifications = [],
-  mission, saveMission,
+  entries = [], categories = [], projects = [], goals = {}, activityGoals = [],
+  todaySeconds = 0, weekSeconds = 0, streak = 0, deleteEntry,
+  roadmapItems = [], certifications = [], mission,
   markDayComplete, isDayComplete, toggleTrackComplete, isTrackComplete,
-  engineState = {}, readiness = null, progress = null,
+  engineState = {}, readiness = null,
 }) {
-  const dailyData      = buildDailyChartData(entries);
-  const catData        = buildCategoryData(entries, categories);
-  const weekTrend      = buildMonthlyTrendData(entries);
-  const monthDailyData = buildMonthDailyData(entries);
-
-  // Project time totals
-  const projData = projects.map((p) => ({
-    ...p,
-    seconds: entries.filter((e) => e.project === p.id).reduce((a, b) => a + b.duration, 0),
-  })).filter((p) => p.seconds > 0).sort((a, b) => b.seconds - a.seconds);
+  const dailyData = buildDailyChartData(entries);
+  const catData   = buildCategoryData(entries, categories);
 
   const recentEntries = [...entries]
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
@@ -63,7 +76,7 @@ export function Dashboard({
 
   const sessionsToday = entries.filter((e) => e.date === today()).length;
 
-  // Derived consistency stats
+  // Derived consistency metrics
   const completedMap  = engineState.completedDays || {};
   const completedDays = Object.keys(completedMap).length;
   const todayNum      = todayDayNum();
@@ -72,71 +85,37 @@ export function Dashboard({
   const dsaSolved     = Object.values(engineState.dsaSolved || {}).reduce((a, b) => a + b, 0);
   const githubCommits = Object.values(engineState.githubCommits || {}).reduce((a, b) => a + b, 0);
 
-  // Daily & weekly goal percentages
+  // Goal percentages
   const dailyPct  = goals.daily  ? Math.min(100, Math.round((todaySeconds / goals.daily) * 100)) : 0;
   const weeklyPct = goals.weekly ? Math.min(100, Math.round((weekSeconds / goals.weekly) * 100)) : 0;
   const planPct   = Math.round((completedDays / 365) * 100);
 
-  // Derived Project Consistency values
+  // Active focus items (only live collections that still have UI pages)
   const currentCourse = roadmapItems.find((r) => r.status === "In Progress") || roadmapItems[0];
   const nextCertification = certifications.find((c) => c.status !== "Completed");
-  const nextMilestone = [...lifeGoals]
-    .filter((g) => g.status !== "Completed" && g.deadline)
-    .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0]
-    || lifeGoals.find((g) => g.status !== "Completed");
   const currentProjectTracked = [...projects]
     .map((p) => ({ ...p, seconds: entries.filter((e) => e.project === p.id).reduce((a, b) => a + b.duration, 0) }))
     .sort((a, b) => b.seconds - a.seconds)[0];
 
-  // Custom chart tooltips
-  const DurationTooltip = ({ active, payload, label }) => {
-    if (!active || !payload?.length) return null;
-    return (
-      <div style={{ background: "#1E293B", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontFamily: "inherit" }}>
-        <div style={{ color: "#94A3B8", marginBottom: 4 }}>{label}</div>
-        <div style={{ color: "#6EE7B7", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
-      </div>
-    );
-  };
-
-  const CatTooltip = ({ active, payload }) => {
-    if (!active || !payload?.length) return null;
-    return (
-      <div style={{ background: "#1E293B", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontFamily: "inherit" }}>
-        <div style={{ color: "#94A3B8", marginBottom: 4 }}>{payload[0].name}</div>
-        <div style={{ color: payload[0].payload.color, fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
-      </div>
-    );
-  };
-
-  // Activity goals scheduled for today
-  const todayDay = new Date().getDay();
-  const todayStr = today();
-  const todayGoals = (activityGoals || []).filter(
+  const todayDay   = new Date().getDay();
+  const todayStr   = today();
+  const todayGoals = activityGoals.filter(
     (g) => g.enabled && (g.days || [0, 1, 2, 3, 4, 5, 6]).includes(todayDay)
   );
 
   return (
     <div className="dash-container">
-      {/* ── 1. HERO BANNER ──────────────────────────────────────────────────── */}
+      {/* ── 1. COMPACT HERO BANNER ──────────────────────────────────────────── */}
       <HeroBanner
         mission={mission}
-        saveMission={saveMission}
-        todaySeconds={todaySeconds}
-        dailyGoalSeconds={goals.daily || 0}
-        dailyPct={dailyPct}
-        weeklyTargetSeconds={goals.weekly || 0}
-        weekSeconds={weekSeconds}
-        weeklyPct={weeklyPct}
+        sessionsToday={sessionsToday}
         currentCourse={currentCourse}
         currentProject={currentProjectTracked}
         nextCertification={nextCertification}
-        nextMilestone={nextMilestone}
-        sessionsToday={sessionsToday}
         setView={setView}
       />
 
-      {/* ── 2. FOUR KPI STAT CARDS ──────────────────────────────────────────── */}
+      {/* ── 2. FOUR KPI CARDS (SINGLE SOURCE OF TRUTH FOR TOP METRICS) ──────── */}
       <div className="dash-kpi-grid">
         <KpiCard
           icon={Clock}
@@ -179,13 +158,13 @@ export function Dashboard({
 
       {/* ── 3. MAIN WORKSPACE GRID (LEFT: PLAN + CLIPBOARD, RIGHT: CHARTS) ─── */}
       <div className="dash-main-grid">
-        {/* Left Column */}
         <div className="dash-col-stack">
           <DailyPlanStrip
             markDayComplete={markDayComplete}
             isDayComplete={isDayComplete}
             toggleTrackComplete={toggleTrackComplete}
             isTrackComplete={isTrackComplete}
+            setView={setView}
           />
           <TaskClipboard
             isTrackComplete={isTrackComplete}
@@ -193,7 +172,6 @@ export function Dashboard({
           />
         </div>
 
-        {/* Right Column */}
         <div className="dash-col-stack">
           <Card>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
@@ -221,8 +199,6 @@ export function Dashboard({
             </ResponsiveContainer>
           </Card>
 
-          <WeeklyConsistencyCard engineState={engineState} setView={setView} />
-
           <Card>
             <SectionLabel>BY CATEGORY</SectionLabel>
             <ResponsiveContainer width="100%" height={180}>
@@ -242,23 +218,20 @@ export function Dashboard({
               ))}
             </div>
           </Card>
+
+          <LastSevenDaysCard engineState={engineState} setView={setView} />
         </div>
       </div>
 
-      {/* ── 4. SECONDARY 2-COL GRID (CONSISTENCY + CERTS | PROJECTS + LOGS) ── */}
+      {/* ── 4. BOTTOM ROW: READINESS & ACTIVITY | RECENT SESSIONS ───────────── */}
       <div className="dash-two-col">
-        <div className="dash-col-stack">
-          <ConsistencyMetricsCard
-            completedDays={completedDays}
-            missedDays={missedDays}
-            missedCount={missedCount}
-            dsaSolved={dsaSolved}
-            githubCommits={githubCommits}
-            readiness={readiness}
-            progress={progress}
-          />
-          <CertificationRoadmapCard />
-        </div>
+        <ReadinessSummaryCard
+          dsaSolved={dsaSolved}
+          githubCommits={githubCommits}
+          missedDays={missedDays}
+          missedCount={missedCount}
+          readiness={readiness}
+        />
 
         <div className="dash-col-stack">
           {todayGoals.length > 0 && (() => {
@@ -287,28 +260,17 @@ export function Dashboard({
           })()}
 
           <Card>
-            <SectionLabel>PROJECTS</SectionLabel>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {projData.length === 0 && (
-                <span style={{ fontSize: 12, color: "#475569" }}>No project time logged yet</span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+              <SectionLabel style={{ marginBottom: 0 }}>RECENT SESSIONS</SectionLabel>
+              {setView && (
+                <button onClick={() => setView("timer")} className="dash-inline-link">
+                  Timer <ArrowRight size={11} />
+                </button>
               )}
-              {projData.map((p) => (
-                <div key={p.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px", borderRadius: 8, background: "rgba(255,255,255,0.02)" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <div style={{ width: 8, height: 8, borderRadius: "50%", background: p.color }} />
-                    <span style={{ fontSize: 12, color: "#CBD5E1" }}>{p.name}</span>
-                  </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#fff" }}>{fmtDuration(p.seconds)}</span>
-                </div>
-              ))}
             </div>
-          </Card>
-
-          <Card>
-            <SectionLabel>RECENT SESSIONS</SectionLabel>
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               {recentEntries.length === 0 && (
-                <span style={{ fontSize: 12, color: "#475569" }}>No sessions yet — start tracking!</span>
+                <span style={{ fontSize: 12, color: "#475569" }}>No sessions yet — start tracking in Timer.</span>
               )}
               {recentEntries.map((e) => (
                 <SessionRow key={e.id} e={e} categories={categories} projects={projects} deleteEntry={deleteEntry} />
@@ -317,318 +279,109 @@ export function Dashboard({
           </Card>
         </div>
       </div>
-
-      {/* ── 5. BOTTOM ANALYTICS ROW ─────────────────────────────────────────── */}
-      <div className="dash-two-col">
-        <Card>
-          <SectionLabel>30-DAY TREND</SectionLabel>
-          <ResponsiveContainer width="100%" height={170}>
-            <AreaChart data={monthDailyData}>
-              <defs>
-                <linearGradient id="monthGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%"  stopColor="#C4B5FD" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#C4B5FD" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-              <XAxis dataKey="label" tick={{ fill: "#64748B", fontSize: 9 }} axisLine={false} tickLine={false} interval={4} />
-              <YAxis
-                tick={{ fill: "#64748B", fontSize: 10 }}
-                axisLine={false}
-                tickLine={false}
-                width={34}
-                tickFormatter={(v) => (v < 1 ? `${Math.round(v * 60)}m` : `${v}h`)}
-              />
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null;
-                  return (
-                    <div style={{ background: "#1E293B", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontFamily: "inherit" }}>
-                      <div style={{ color: "#94A3B8", marginBottom: 4 }}>{label}</div>
-                      <div style={{ color: "#C4B5FD", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
-                    </div>
-                  );
-                }}
-              />
-              <Area type="monotone" dataKey="hours" stroke="#C4B5FD" fill="url(#monthGrad)" strokeWidth={2} dot={false} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </Card>
-
-        <Card>
-          <SectionLabel>4-WEEK TREND</SectionLabel>
-          <ResponsiveContainer width="100%" height={170}>
-            <AreaChart data={weekTrend}>
-              <defs>
-                <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%"  stopColor="#93C5FD" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#93C5FD" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-              <XAxis dataKey="week" tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} />
-              <YAxis
-                tick={{ fill: "#64748B", fontSize: 10 }}
-                axisLine={false}
-                tickLine={false}
-                width={34}
-                tickFormatter={(v) => (v < 1 ? `${Math.round(v * 60)}m` : `${v}h`)}
-              />
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null;
-                  return (
-                    <div style={{ background: "#1E293B", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontFamily: "inherit" }}>
-                      <div style={{ color: "#94A3B8", marginBottom: 4 }}>{label}</div>
-                      <div style={{ color: "#93C5FD", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
-                    </div>
-                  );
-                }}
-              />
-              <Area type="monotone" dataKey="hours" stroke="#93C5FD" fill="url(#trendGrad)" strokeWidth={2} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </Card>
-      </div>
     </div>
   );
 }
 
-// ─── HERO BANNER (Focus Flow top card structure, DevTrack colors) ─────────────
+// ─── HERO BANNER ──────────────────────────────────────────────────────────────
 
-function HeroBanner({
-  mission, saveMission, todaySeconds, dailyGoalSeconds, dailyPct,
-  weeklyTargetSeconds, weekSeconds, weeklyPct,
-  currentCourse, currentProject, nextCertification, nextMilestone,
-  sessionsToday, setView,
-}) {
+function HeroBanner({ mission, sessionsToday, currentCourse, currentProject, nextCertification, setView }) {
   const plan = getTodayPlan();
   const yp   = Math.round(yearProgress() * 100);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(mission || { statement: "", quote: "" });
-
-  const handleToggleEdit = () => {
-    if (editing) {
-      saveMission?.(draft);
-      setEditing(false);
-    } else {
-      setDraft(mission || { statement: "", quote: "" });
-      setEditing(true);
-    }
-  };
 
   return (
     <Card style={{
-      padding: "24px 26px",
+      padding: "22px 26px",
       background: "linear-gradient(135deg, rgba(110,231,183,0.06), rgba(59,130,246,0.04))",
       border: "1px solid rgba(255,255,255,0.08)",
     }}>
       <div className="dash-hero-grid">
-        {/* Left: Greeting, Mission, CTA Row, Daily Goal Ring */}
         <div style={{ minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
-            <span style={{
-              display: "inline-flex", alignItems: "center", gap: 6,
-              fontSize: 10, fontWeight: 700, letterSpacing: "0.06em",
-              color: "#6EE7B7", background: "rgba(110,231,183,0.1)",
-              border: "1px solid rgba(110,231,183,0.24)",
-              padding: "4px 10px", borderRadius: 20,
-            }}>
-              <Compass size={11} />
-              {plan ? `DAY ${plan.day} OF 365 · ${yp}% YEAR` : "MISSION CONTROL"}
-            </span>
-            <button
-              onClick={handleToggleEdit}
-              style={{
-                background: "transparent", border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: 6, padding: "4px 10px", cursor: "pointer",
-                color: editing ? "#6EE7B7" : "#94A3B8",
-                display: "inline-flex", alignItems: "center", gap: 5,
-                fontSize: 10, fontWeight: 700, fontFamily: "inherit",
-              }}
-            >
-              {editing ? <><Check size={11} /> Save</> : <><Pencil size={11} /> Edit Mission</>}
-            </button>
-          </div>
+          <span style={{
+            display: "inline-flex", alignItems: "center", gap: 6,
+            fontSize: 10, fontWeight: 700, letterSpacing: "0.06em",
+            color: "#6EE7B7", background: "rgba(110,231,183,0.1)",
+            border: "1px solid rgba(110,231,183,0.24)",
+            padding: "4px 10px", borderRadius: 20, marginBottom: 12,
+          }}>
+            <Compass size={11} />
+            {plan ? `DAY ${plan.day} OF 365 · ${yp}% YEAR` : "DEVTRACK"}
+          </span>
 
-          <h2 style={{ fontSize: 26, fontWeight: 700, color: "#fff", margin: "0 0 8px", lineHeight: 1.2 }}>
+          <h2 style={{ fontSize: 25, fontWeight: 700, color: "#fff", margin: "0 0 6px", lineHeight: 1.2 }}>
             {getGreeting()}.
           </h2>
+          <p style={{ fontSize: 12.5, color: "#94A3B8", margin: "0 0 18px", lineHeight: 1.5 }}>
+            {mission?.statement || "Become an AI / Software Engineer in ~1 year."} · {sessionsToday} session{sessionsToday === 1 ? "" : "s"} logged today
+          </p>
 
-          {editing ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-              <input
-                value={draft.statement}
-                onChange={(e) => setDraft({ ...draft, statement: e.target.value })}
-                placeholder="Mission statement"
-                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 8, padding: "8px 12px", fontSize: 13, color: "#fff", fontFamily: "inherit" }}
-              />
-              <input
-                value={draft.quote}
-                onChange={(e) => setDraft({ ...draft, quote: e.target.value })}
-                placeholder="Daily quote"
-                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "#94A3B8", fontFamily: "inherit" }}
-              />
-            </div>
-          ) : (
-            <div style={{ marginBottom: 18 }}>
-              <p style={{ fontSize: 13, color: "#CBD5E1", margin: "0 0 4px", lineHeight: 1.5 }}>
-                {mission?.statement || "Become an AI / Software Engineer in ~1 year."}
-              </p>
-              <p style={{ fontSize: 11, color: "#64748B", fontStyle: "italic", margin: 0 }}>
-                "{mission?.quote || "Consistency beats intensity."}" · {sessionsToday} session{sessionsToday === 1 ? "" : "s"} logged today
-              </p>
-            </div>
-          )}
-
-          {/* Action buttons */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 20 }}>
-            <button
-              onClick={() => setView?.("timer")}
-              style={{
-                display: "inline-flex", alignItems: "center", gap: 7,
-                padding: "9px 16px", borderRadius: 8, border: "none",
-                background: "#6EE7B7", color: "#000",
-                fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: "pointer",
-              }}
-            >
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            <button onClick={() => setView?.("timer")} className="btn-accent">
               <Play size={13} fill="#000" /> Start Timer
             </button>
-            <button
-              onClick={() => setView?.("dailyPlan")}
-              style={{
-                display: "inline-flex", alignItems: "center", gap: 7,
-                padding: "9px 16px", borderRadius: 8,
-                border: "1px solid rgba(255,255,255,0.12)",
-                background: "rgba(255,255,255,0.03)", color: "#E2E8F0",
-                fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: "pointer",
-              }}
-            >
-              <CalendarDays size={13} /> Daily Plan
+            <button onClick={() => setView?.("today")} className="btn-surface">
+              <CalendarDays size={13} /> Today's Plan
             </button>
-          </div>
-
-          {/* Daily Goal Ring strip */}
-          <div style={{
-            display: "flex", alignItems: "center", gap: 14,
-            padding: "12px 14px", borderRadius: 10,
-            background: "rgba(255,255,255,0.025)",
-            border: "1px solid rgba(255,255,255,0.06)",
-            maxWidth: 420,
-          }}>
-            <ProgressRing pct={dailyPct} color="#6EE7B7" size={48} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", color: "#64748B" }}>
-                  DAILY STUDY GOAL
-                </span>
-                <span style={{ fontSize: 10, fontWeight: 700, color: "#6EE7B7" }}>{dailyPct}%</span>
-              </div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", marginBottom: 6 }}>
-                {fmtDuration(todaySeconds)} / {dailyGoalSeconds ? fmtDuration(dailyGoalSeconds) : "0m"} focused
-              </div>
-              <div style={{ height: 4, borderRadius: 4, background: "rgba(255,255,255,0.07)", overflow: "hidden" }}>
-                <div style={{ width: `${dailyPct}%`, height: "100%", background: "#6EE7B7", borderRadius: 4, transition: "width 0.4s ease" }} />
-              </div>
-            </div>
           </div>
         </div>
 
-        {/* Right: Structured Mission Snapshot (2x2 + weekly target strip) */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="dash-snapshot-grid">
-            <MissionTile
-              label="CURRENT COURSE"
-              value={currentCourse?.item || "Not set"}
-              sub={currentCourse?.status}
-            />
-            <MissionTile
-              label="CURRENT PROJECT"
-              value={currentProject?.name || "Not set"}
-              sub={currentProject?.seconds ? `${fmtDuration(currentProject.seconds)} logged` : undefined}
-            />
-            <MissionTile
-              label="NEXT CERTIFICATION"
-              value={nextCertification?.certificate || "None queued"}
-              sub={nextCertification?.provider}
-            />
-            <MissionTile
-              label="NEXT MILESTONE"
-              value={nextMilestone?.goal || "None set"}
-              sub={nextMilestone?.deadline}
-            />
-          </div>
-          <div style={{
-            display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
-            background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)",
-            borderRadius: 10, padding: "10px 14px",
-          }}>
-            <div>
-              <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", color: "#64748B", marginBottom: 2 }}>
-                WEEKLY TARGET
-              </div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#fff" }}>
-                {fmtH(weekSeconds)} of {fmtH(weeklyTargetSeconds)}
-              </div>
-            </div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#93C5FD" }}>{weeklyPct}%</div>
-          </div>
+        {/* Compact Focus Snapshot — only active, editable collections */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8 }}>
+          <FocusStrip
+            label="CURRENT COURSE"
+            value={currentCourse?.item || "Not set"}
+            sub={currentCourse?.status}
+            onClick={() => setView?.("roadmap")}
+          />
+          <FocusStrip
+            label="TOP PROJECT"
+            value={currentProject?.name || "Not set"}
+            sub={currentProject?.seconds ? `${fmtDuration(currentProject.seconds)} logged` : undefined}
+            onClick={() => setView?.("projects")}
+          />
+          <FocusStrip
+            label="NEXT CERTIFICATION"
+            value={nextCertification?.certificate || "None queued"}
+            sub={nextCertification?.provider}
+            onClick={() => setView?.("certifications")}
+          />
         </div>
       </div>
     </Card>
   );
 }
 
-function ProgressRing({ pct, color, size = 48 }) {
-  const stroke = 4;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const offset = c - (Math.min(100, Math.max(0, pct)) / 100) * c;
+function FocusStrip({ label, value, sub, onClick }) {
   return (
-    <svg width={size} height={size} style={{ flexShrink: 0, transform: "rotate(-90deg)" }}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={stroke} />
-      <circle
-        cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
-        strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round"
-        style={{ transition: "stroke-dashoffset 0.5s ease" }}
-      />
-      <text
-        x={size / 2} y={size / 2 + 4} textAnchor="middle"
-        fill="#fff" fontSize="11" fontWeight="700"
-        style={{ transform: "rotate(90deg)", transformOrigin: `${size / 2}px ${size / 2}px`, fontFamily: "inherit" }}
-      >
-        {pct}%
-      </text>
-    </svg>
-  );
-}
-
-function MissionTile({ label, value, sub }) {
-  return (
-    <div style={{
-      background: "rgba(255,255,255,0.03)",
-      border: "1px solid rgba(255,255,255,0.06)",
-      borderRadius: 10, padding: "12px 14px", minWidth: 0,
-    }}>
-      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", color: "#64748B", marginBottom: 4 }}>
-        {label}
-      </div>
-      <div style={{
-        fontSize: 12, fontWeight: 700, color: "#fff",
-        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-      }}>
-        {value}
+    <button
+      onClick={onClick}
+      style={{
+        width: "100%", textAlign: "left", cursor: "pointer", fontFamily: "inherit",
+        display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
+        background: "rgba(255,255,255,0.03)",
+        border: "1px solid rgba(255,255,255,0.06)",
+        borderRadius: 10, padding: "10px 14px",
+        transition: "border-color 0.15s ease, background 0.15s ease",
+      }}
+    >
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", color: "#64748B", marginBottom: 2 }}>
+          {label}
+        </div>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {value}
+        </div>
       </div>
       {sub && (
-        <div style={{ fontSize: 10, color: "#64748B", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: 10, color: "#94A3B8", flexShrink: 0, whiteSpace: "nowrap" }}>
           {sub}
-        </div>
+        </span>
       )}
-    </div>
+    </button>
   );
 }
 
-// ─── KPI CARD (Focus Flow sleek 4-up card structure) ──────────────────────────
+// ─── KPI CARD ─────────────────────────────────────────────────────────────────
 
 function KpiCard({ icon: Icon, color, badge, badgeColor, value, label, sub, pct = 0 }) {
   const pillColor = badgeColor || color;
@@ -730,10 +483,8 @@ function SessionRow({ e, categories, projects, deleteEntry }) {
           style={{
             background: "transparent", border: "none", cursor: "pointer",
             color: "#64748B", padding: "2px 4px", borderRadius: 4,
-            display: "flex", alignItems: "center", transition: "color 0.15s", flexShrink: 0,
+            display: "flex", alignItems: "center", flexShrink: 0,
           }}
-          onMouseEnter={(ev) => ev.currentTarget.style.color = "#FCA5A5"}
-          onMouseLeave={(ev) => ev.currentTarget.style.color = "#64748B"}
         >
           <Trash2 size={13} />
         </button>
@@ -743,7 +494,7 @@ function SessionRow({ e, categories, projects, deleteEntry }) {
         <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
           <span style={{ fontSize: 10, color: "#FCA5A5", fontWeight: 700 }}>DELETE?</span>
           <button
-            onClick={() => deleteEntry(e.id)}
+            onClick={() => deleteEntry?.(e.id)}
             style={{ fontSize: 10, fontWeight: 700, fontFamily: "inherit", padding: "2px 7px", borderRadius: 4, border: "1px solid rgba(252,165,165,0.4)", background: "rgba(252,165,165,0.12)", color: "#FCA5A5", cursor: "pointer" }}
           >
             YES
@@ -761,78 +512,13 @@ function SessionRow({ e, categories, projects, deleteEntry }) {
 }
 
 function SectionLabel({ children, style = {} }) {
-  return (
-    <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "#64748B", marginBottom: 12, ...style }}>
-      {children}
-    </div>
-  );
+  return <div className="section-label" style={style}>{children}</div>;
 }
 
-// ─── CERTIFICATION ROADMAP ────────────────────────────────────────────────────
+// ─── COMPACT TODAY'S 4-TRACK PLAN ─────────────────────────────────────────────
 
-function CertificationRoadmapCard() {
-  const dayNum = todayDayNum();
-  const active = activeCertifications(dayNum);
-  const next = nextSyllabusCertification(dayNum);
-  const doneCount = PLANNED_CERTIFICATIONS.filter((c) => certStatus(c, dayNum) === "done").length;
-
-  if (dayNum < 1 || dayNum > 365) return null;
-
-  return (
-    <Card>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 8, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Award size={15} color="#FCD34D" />
-          <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.06em" }}>
-            CERTIFICATION ROADMAP
-          </span>
-        </div>
-        <span style={{ fontSize: 11, color: "#64748B" }}>
-          {doneCount} of {PLANNED_CERTIFICATIONS.length} completed
-        </span>
-      </div>
-
-      <div className="dash-snapshot-grid">
-        <div style={{ padding: "12px 14px", borderRadius: 10, background: "rgba(252,211,77,0.06)", border: "1px solid rgba(252,211,77,0.2)" }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: "#FCD34D", letterSpacing: "0.05em", marginBottom: 6 }}>
-            WORKING ON NOW
-          </div>
-          {active.length > 0 ? (
-            active.map((c) => (
-              <div key={c.name} style={{ fontSize: 12, color: "#E2E8F0", fontWeight: 600, marginBottom: 2 }}>
-                {c.name} <span style={{ color: "#64748B", fontWeight: 400 }}>· {c.provider}</span>
-              </div>
-            ))
-          ) : (
-            <div style={{ fontSize: 12, color: "#64748B" }}>Nothing scheduled today — a light day.</div>
-          )}
-        </div>
-
-        <div style={{ padding: "12px 14px", borderRadius: 10, background: "rgba(196,181,253,0.06)", border: "1px solid rgba(196,181,253,0.2)" }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: "#C4B5FD", letterSpacing: "0.05em", marginBottom: 6 }}>
-            NEXT UP
-          </div>
-          {next ? (
-            <div style={{ fontSize: 12, color: "#E2E8F0", fontWeight: 600 }}>
-              {next.name} <span style={{ color: "#64748B", fontWeight: 400 }}>· {next.provider}</span>
-              <div style={{ fontSize: 11, color: "#64748B", fontWeight: 400, marginTop: 2 }}>
-                Starts Day {next.startDay} (Week {next.startWeek})
-              </div>
-            </div>
-          ) : (
-            <div style={{ fontSize: 12, color: "#64748B" }}>You've reached the final certification track.</div>
-          )}
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-// ─── TODAY'S 4-TRACK PLAN STRIP ───────────────────────────────────────────────
-
-function DailyPlanStrip({ markDayComplete, isDayComplete, toggleTrackComplete, isTrackComplete }) {
+function DailyPlanStrip({ markDayComplete, isDayComplete, toggleTrackComplete, isTrackComplete, setView }) {
   const plan = getTodayPlan();
-  const yp   = Math.round(yearProgress() * 100);
   const done = plan && isDayComplete ? isDayComplete(plan.day) : false;
 
   if (!plan) return null;
@@ -857,17 +543,13 @@ function DailyPlanStrip({ markDayComplete, isDayComplete, toggleTrackComplete, i
     { key: "t4", icon: <Wrench size={13} color="#FB923C" />, label: "PROJECT", content: trackContent(plan, "t4"), color: "#FB923C", time: plan.dayType === "sunday" ? "60m" : "30m" },
   ];
 
-  const handleDone = () => {
-    markDayComplete?.(plan.day);
-  };
-
   return (
     <Card style={{ background: "linear-gradient(135deg, rgba(110,231,183,0.05), rgba(147,197,253,0.03))" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <CalendarDays size={15} color="#6EE7B7" />
           <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.06em" }}>
-            TODAY'S PLAN — DAY {plan.day} / 365
+            TODAY'S PLAN
           </span>
           <span style={{
             fontSize: 9, fontWeight: 700, padding: "2px 8px", borderRadius: 6,
@@ -878,89 +560,51 @@ function DailyPlanStrip({ markDayComplete, isDayComplete, toggleTrackComplete, i
           </span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <div style={{ width: 64, height: 5, borderRadius: 3, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
-              <div style={{ width: `${yp}%`, height: "100%", background: "#6EE7B7", borderRadius: 3, transition: "width 0.5s" }} />
-            </div>
-            <span style={{ fontSize: 10, color: "#6EE7B7", fontWeight: 700 }}>{yp}%</span>
-          </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {setView && (
+            <button onClick={() => setView("today")} className="dash-inline-link">
+              Full plan <ArrowRight size={11} />
+            </button>
+          )}
           {!done ? (
-            <button
-              onClick={handleDone}
-              style={{
-                display: "flex", alignItems: "center", gap: 5,
-                background: "rgba(110,231,183,0.1)", border: "1px solid rgba(110,231,183,0.3)",
-                color: "#6EE7B7", borderRadius: 8, padding: "6px 12px",
-                fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-              }}
-            >
+            <button onClick={() => markDayComplete?.(plan.day)} className="btn-accent-soft">
               <CheckCircle2 size={12} /> Mark Done
             </button>
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: 5, color: "#6EE7B7", fontSize: 11, fontWeight: 700 }}>
-              <Trophy size={12} /> Day {plan.day} Complete
+              <Trophy size={12} /> Complete
             </div>
           )}
         </div>
       </div>
 
-      <div style={{ fontSize: 11, color: "#64748B", marginBottom: 4, fontStyle: "italic" }}>
-        Volume {plan.volume} — {plan.volumeTitle} · {stageLabel(plan)}
-      </div>
-      <div style={{ fontSize: 15, fontWeight: 700, color: "#E2E8F0", marginBottom: 14 }}>
+      <div style={{ fontSize: 15, fontWeight: 700, color: "#E2E8F0", marginBottom: 12 }}>
         {plan.focus}
       </div>
 
-      {/* 2x2 Track Grid */}
-      <div className="dash-tracks-grid" style={{ marginBottom: 12 }}>
-        {tracks.map((t) => (
+      <div className="dash-tracks-grid" style={{ marginBottom: (plan.dsaTarget != null || joinField(plan.certification)) ? 12 : 0 }}>
+        {tracks.map(({ key, ...t }) => (
           <TrackMini
-            key={t.key}
+            key={key}
             {...t}
-            done={isTrackComplete ? isTrackComplete(plan.day, t.key) : false}
-            onToggle={() => toggleTrackComplete?.(plan.day, t.key)}
+            done={isTrackComplete ? isTrackComplete(plan.day, key) : false}
+            onToggle={() => toggleTrackComplete?.(plan.day, key)}
           />
         ))}
       </div>
 
-      {/* DSA target + certification chips */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: (plan.weeklyMiniProject?.length || dsaResolved.length) ? 10 : 0 }}>
-        {plan.dsaTarget != null && (
-          <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: "#FCD34D", background: "rgba(252,211,77,0.1)", border: "1px solid rgba(252,211,77,0.25)", borderRadius: 8, padding: "5px 10px" }}>
-            <Target size={12} /> Solve {plan.dsaTarget} today — {plan.dsaRunningTotal}/{plan.dsaYearTotal ?? DSA_YEAR_TARGET} this year
-          </span>
-        )}
-        {joinField(plan.certification) && (
-          <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: "#C4B5FD", background: "rgba(196,181,253,0.1)", border: "1px solid rgba(196,181,253,0.25)", borderRadius: 8, padding: "5px 10px" }}>
-            <Award size={12} /> {joinField(plan.certification)}
-          </span>
-        )}
-      </div>
-
-      {dsaResolved.length > 0 && (dsaResolved[0].leetcodeUrl || dsaResolved[0].hackerrankUrl) && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: plan.weeklyMiniProject?.length ? 10 : 0 }}>
-          {dsaResolved.map((r, i) => (
-            <span key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10 }}>
-              {r.leetcodeUrl && (
-                <a href={r.leetcodeUrl} target="_blank" rel="noreferrer" style={{ color: "#FCD34D", display: "flex", alignItems: "center", gap: 3, textDecoration: "none" }}>
-                  {r.topic} on LeetCode <ExternalLink size={9} />
-                </a>
-              )}
-              {r.hackerrankUrl && (
-                <a href={r.hackerrankUrl} target="_blank" rel="noreferrer" style={{ color: "#6EE7B7", display: "flex", alignItems: "center", gap: 3, textDecoration: "none" }}>
-                  HackerRank <ExternalLink size={9} />
-                </a>
-              )}
+      {(plan.dsaTarget != null || joinField(plan.certification)) && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {plan.dsaTarget != null && (
+            <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: "#FCD34D", background: "rgba(252,211,77,0.1)", border: "1px solid rgba(252,211,77,0.25)", borderRadius: 8, padding: "5px 10px" }}>
+              <Target size={12} /> {plan.dsaTarget} DSA today ({plan.dsaRunningTotal}/{plan.dsaYearTotal ?? DSA_YEAR_TARGET})
             </span>
-          ))}
-        </div>
-      )}
-
-      {plan.weeklyMiniProject?.length > 0 && (
-        <div style={{ marginTop: 4, padding: "10px 12px", borderRadius: 8, background: "rgba(110,231,183,0.06)", border: "1px solid rgba(110,231,183,0.2)" }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: "#6EE7B7", letterSpacing: "0.05em", marginBottom: 4 }}>WEEKLY MINI PROJECT</div>
-          <div style={{ fontSize: 12, color: "#CBD5E1" }}>{joinField(plan.weeklyMiniProject)}</div>
+          )}
+          {joinField(plan.certification) && (
+            <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: "#C4B5FD", background: "rgba(196,181,253,0.1)", border: "1px solid rgba(196,181,253,0.25)", borderRadius: 8, padding: "5px 10px" }}>
+              <Award size={12} /> {joinField(plan.certification)}
+            </span>
+          )}
         </div>
       )}
     </Card>
@@ -1063,22 +707,16 @@ function TaskClipboard({ isTrackComplete, toggleTrackComplete }) {
         </div>
       </div>
 
-      {/* Search + type filter pills */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 12 }}>
-        <div style={{
-          display: "flex", alignItems: "center", gap: 6, flex: "1 1 180px",
-          background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
-          borderRadius: 8, padding: "6px 10px",
-        }}>
+        <div className="search-box" style={{ flex: "1 1 180px" }}>
           <Search size={12} color="#64748B" />
           <input
             value={query}
             onChange={(e) => { setQuery(e.target.value); setLimit(PAGE_SIZE); }}
             placeholder="Search a task or day..."
-            style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#E2E8F0", fontSize: 12, fontFamily: "inherit", padding: 0 }}
           />
           {query && (
-            <button onClick={() => setQuery("")} style={{ background: "none", border: "none", cursor: "pointer", color: "#64748B", display: "flex", padding: 0 }}>
+            <button className="btn-icon-ghost" onClick={() => setQuery("")}>
               <X size={12} />
             </button>
           )}
@@ -1096,7 +734,6 @@ function TaskClipboard({ isTrackComplete, toggleTrackComplete }) {
         </div>
       </div>
 
-      {/* Task list */}
       <div style={{ maxHeight: 340, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, paddingRight: 4 }}>
         {visible.length === 0 && (
           <div style={{ fontSize: 12, color: "#475569", padding: "16px 4px", textAlign: "center" }}>
@@ -1180,9 +817,9 @@ function ClipboardTaskRow({ task, done, onToggle }) {
   );
 }
 
-// ─── CONSISTENCY CARDS (split cleanly for the 2-column layout) ────────────────
+// ─── LAST 7 DAYS (NO DUPLICATE "NEXT 3 DAYS") ─────────────────────────────────
 
-function WeeklyConsistencyCard({ engineState = {}, setView }) {
+function LastSevenDaysCard({ engineState = {}, setView }) {
   const days = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
@@ -1202,55 +839,30 @@ function WeeklyConsistencyCard({ engineState = {}, setView }) {
         )}
       </div>
 
-      <div style={{ display: "flex", gap: 6, marginBottom: 18 }}>
+      <div style={{ display: "flex", gap: 6 }}>
         {days.map((d) => (
           <div key={d.dayNum} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
             <span style={{ fontSize: 9, color: "#64748B", fontWeight: 700 }}>{d.label.toUpperCase()}</span>
             <div style={{
-              width: 30, height: 30, borderRadius: "50%",
+              width: 32, height: 32, borderRadius: "50%",
               display: "flex", alignItems: "center", justifyContent: "center",
               background: d.done ? "rgba(110,231,183,0.15)" : "rgba(255,255,255,0.03)",
               border: `1px solid ${d.done ? "#6EE7B744" : "rgba(255,255,255,0.06)"}`,
             }}>
               {d.done
-                ? <CheckCircle2 size={13} color="#6EE7B7" />
+                ? <CheckCircle2 size={14} color="#6EE7B7" />
                 : <span style={{ fontSize: 10, color: "#475569" }}>{d.date.getDate()}</span>}
             </div>
           </div>
         ))}
       </div>
-
-      <SectionLabel style={{ marginBottom: 8 }}>NEXT 3 DAYS</SectionLabel>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        {[1, 2, 3].map((offset) => {
-          const d      = new Date(); d.setDate(d.getDate() + offset);
-          const dayNum = Math.floor((d - new Date("2026-07-01T00:00:00")) / 86400000) + 1;
-          const p      = PLAN_365[dayNum - 1];
-          if (!p) return null;
-          return (
-            <div key={offset} style={{
-              display: "flex", alignItems: "center", gap: 10, padding: "7px 10px",
-              borderRadius: 8, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)",
-            }}>
-              <span style={{ fontSize: 10, color: "#64748B", minWidth: 26, fontWeight: 700 }}>+{offset}d</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 11, color: "#CBD5E1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {p.focus}
-                </div>
-                <div style={{ fontSize: 9, color: "#64748B", marginTop: 1 }}>{joinField(p.dsaTopic)}</div>
-              </div>
-              <span style={{ fontSize: 9, color: p.dayType === "sunday" ? "#FCD34D" : "#64748B", fontWeight: 700, flexShrink: 0 }}>
-                {p.dayType === "sunday" ? "5h" : "3h"}
-              </span>
-            </div>
-          );
-        })}
-      </div>
     </Card>
   );
 }
 
-function ConsistencyMetricsCard({ completedDays, missedDays, missedCount, dsaSolved, githubCommits, readiness }) {
+// ─── READINESS SUMMARY (NO DUPLICATE DAYS DONE / MISSED STATS) ────────────────
+
+function ReadinessSummaryCard({ dsaSolved, githubCommits, missedDays, missedCount, readiness }) {
   const TRACK_COLORS = {
     fullstack: "#6EE7B7", dsa: "#FCD34D", coreCS: "#93C5FD", aiml: "#C4B5FD", placement: "#FB923C",
   };
@@ -1260,13 +872,11 @@ function ConsistencyMetricsCard({ completedDays, missedDays, missedCount, dsaSol
 
   return (
     <Card>
-      <SectionLabel>CONSISTENCY PROGRESS</SectionLabel>
+      <SectionLabel>READINESS &amp; OUTPUT</SectionLabel>
 
-      <div className="dash-stats-mini-grid" style={{ marginBottom: 16 }}>
-        <BigStat value={completedDays} label="DAYS DONE"  sub="/ 365"                  color="#6EE7B7" />
-        <BigStat value={missedCount}   label="MISSED"     sub="days"                   color="#FCA5A5" />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
         <BigStat value={dsaSolved}     label="DSA SOLVED" sub={`/ ${DSA_YEAR_TARGET}`} color="#FCD34D" />
-        <BigStat value={githubCommits} label="COMMITS"    sub="total"                  color="#93C5FD" />
+        <BigStat value={githubCommits} label="COMMITS"    sub="logged total"           color="#93C5FD" />
       </div>
 
       {missedCount > 0 && (
@@ -1310,10 +920,10 @@ function ConsistencyMetricsCard({ completedDays, missedDays, missedCount, dsaSol
 function BigStat({ value, label, sub, color }) {
   return (
     <div style={{
-      textAlign: "center", padding: "10px 6px", borderRadius: 8,
+      textAlign: "center", padding: "12px 8px", borderRadius: 8,
       background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)",
     }}>
-      <div style={{ fontSize: 20, fontWeight: 700, color }}>{value}</div>
+      <div style={{ fontSize: 22, fontWeight: 700, color }}>{value}</div>
       <div style={{ fontSize: 9, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.05em", marginTop: 2 }}>{label}</div>
       <div style={{ fontSize: 9, color: "#64748B", marginTop: 1 }}>{sub}</div>
     </div>

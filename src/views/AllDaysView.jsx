@@ -19,6 +19,12 @@ const TRACK_DEFS = [
   { key: "t4", icon: Wrench,   label: "Project",  color: "#FB923C" },
 ];
 
+// Must match .planner-col width (210px) + .planner-hscroll gap (12px)
+const COL_WIDTH = 210;
+const COL_GAP = 12;
+const COL_STRIDE = COL_WIDTH + COL_GAP;
+const WINDOW_OVERSCAN = 10; // extra columns rendered on each side
+
 function toDateInputValue(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -38,9 +44,9 @@ function dayNumFromDateStr(dateStr) {
 const PLAN_END_DATE_STR = toDateInputValue(dateForDay(365));
 
 /**
- * AllDaysView — single-card Focus Flow-style Study Planner with a
- * buttery-smooth rAF-eased horizontal date scroller across all 365 days.
- * All 4 task cards fit completely with zero vertical clipping.
+ * AllDaysView — windowed Focus Flow-style Study Planner.
+ * Only mounts a sliding window of ~25-30 day columns around the scroll
+ * position, cutting DOM size by >90% while keeping smooth scrolling accurate.
  */
 export function AllDaysView({
   engineState = {}, isDayComplete, markDayComplete, markDayIncomplete,
@@ -52,7 +58,6 @@ export function AllDaysView({
   const totalDone = Object.keys(completedDays).length;
 
   const scrollerRef = useRef(null);
-  const colRefs = useRef(new Map());
   const targetScrollRef = useRef(0);
   const animRafRef = useRef(null);
   const scrollInfoRafRef = useRef(null);
@@ -60,6 +65,11 @@ export function AllDaysView({
 
   const [viewMode, setViewMode] = useState("week"); // week | volume
   const [selectedDayNum, setSelectedDayNum] = useState(clampedToday);
+  const [windowBounds, setWindowBounds] = useState(() => {
+    const start = Math.max(0, clampedToday - 1 - WINDOW_OVERSCAN);
+    const end = Math.min(365, clampedToday - 1 + 6 + WINDOW_OVERSCAN);
+    return { start, end };
+  });
   const [visibleRange, setVisibleRange] = useState({ start: Math.max(1, clampedToday - 2), end: Math.min(365, clampedToday + 2) });
   const [dateInput, setDateInput] = useState(() => toDateInputValue(dateForDay(clampedToday)));
   const [query, setQuery] = useState("");
@@ -108,7 +118,6 @@ export function AllDaysView({
     [matchesQuery, matchesFilter]
   );
 
-  // Stop any active lerp animation
   const stopLerp = useCallback(() => {
     if (animRafRef.current) {
       cancelAnimationFrame(animRafRef.current);
@@ -116,39 +125,30 @@ export function AllDaysView({
     }
   }, []);
 
-  // Measure and report the currently visible date range
-  const updateVisibleRange = useCallback(() => {
+  const syncWindowFromScroll = useCallback(() => {
     const el = scrollerRef.current;
     if (!el || filteredDays.length === 0) return;
-    const viewLeft = el.scrollLeft;
-    const viewRight = viewLeft + el.clientWidth;
-    let firstDay = filteredDays[0].day;
-    let lastDay = filteredDays[filteredDays.length - 1].day;
-    let foundFirst = false;
 
-    for (const d of filteredDays) {
-      const node = colRefs.current.get(d.day);
-      if (!node) continue;
-      const left = node.offsetLeft;
-      const right = left + node.offsetWidth;
-      if (!foundFirst && right > viewLeft + 24) {
-        firstDay = d.day;
-        foundFirst = true;
-      }
-      if (left < viewRight - 24) {
-        lastDay = d.day;
-      } else {
-        break;
-      }
-    }
-    setVisibleRange((prev) => (prev.start === firstDay && prev.end === lastDay ? prev : { start: firstDay, end: lastDay }));
+    const left = el.scrollLeft;
+    const vw = el.clientWidth || 1000;
+    const firstVisIdx = Math.max(0, Math.min(filteredDays.length - 1, Math.floor(left / COL_STRIDE)));
+    const visCount = Math.max(1, Math.ceil(vw / COL_STRIDE));
+    const lastVisIdx = Math.max(firstVisIdx, Math.min(filteredDays.length - 1, firstVisIdx + visCount - 1));
+
+    const winStart = Math.max(0, firstVisIdx - WINDOW_OVERSCAN);
+    const winEnd = Math.min(filteredDays.length, lastVisIdx + 1 + WINDOW_OVERSCAN);
+
+    setWindowBounds((prev) => (prev.start === winStart && prev.end === winEnd ? prev : { start: winStart, end: winEnd }));
+    const rStart = filteredDays[firstVisIdx].day;
+    const rEnd = filteredDays[lastVisIdx].day;
+    setVisibleRange((prev) => (prev.start === rStart && prev.end === rEnd ? prev : { start: rStart, end: rEnd }));
   }, [filteredDays]);
 
-  // Smooth inertial lerp animator — runs at 60fps with zero scroll-snap stutter
   const startLerp = useCallback((targetLeft) => {
     const el = scrollerRef.current;
     if (!el) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const totalWidth = Math.max(0, filteredDays.length * COL_STRIDE - COL_GAP);
+    const maxScroll = Math.max(0, totalWidth - el.clientWidth);
     targetScrollRef.current = Math.max(0, Math.min(maxScroll, targetLeft));
 
     if (animRafRef.current) return;
@@ -160,46 +160,51 @@ export function AllDaysView({
       if (Math.abs(diff) < 0.6) {
         el.scrollLeft = target;
         animRafRef.current = null;
-        updateVisibleRange();
+        syncWindowFromScroll();
         return;
       }
 
       el.scrollLeft = current + diff * 0.16;
+      syncWindowFromScroll();
       animRafRef.current = requestAnimationFrame(step);
     };
     animRafRef.current = requestAnimationFrame(step);
-  }, [updateVisibleRange]);
+  }, [filteredDays.length, syncWindowFromScroll]);
 
-  // Scroll using the actual DOM offset of the target column (exact pixel alignment)
   const scrollToDay = useCallback((dayNum, smooth = true) => {
     const el = scrollerRef.current;
-    const node = colRefs.current.get(dayNum);
-    if (!el || !node) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    const desired = Math.max(0, Math.min(maxScroll, node.offsetLeft - (el.clientWidth - node.offsetWidth) / 2));
+    if (!el) return;
+    const idx = filteredDays.findIndex((d) => d.day === dayNum);
+    if (idx < 0) return;
+
+    const totalWidth = Math.max(0, filteredDays.length * COL_STRIDE - COL_GAP);
+    const maxScroll = Math.max(0, totalWidth - el.clientWidth);
+    const desired = Math.max(0, Math.min(maxScroll, idx * COL_STRIDE - (el.clientWidth - COL_WIDTH) / 2));
 
     if (!smooth) {
       stopLerp();
       el.scrollLeft = desired;
       targetScrollRef.current = desired;
-      updateVisibleRange();
+      syncWindowFromScroll();
     } else {
       startLerp(desired);
     }
-  }, [stopLerp, startLerp, updateVisibleRange]);
+  }, [filteredDays, stopLerp, startLerp, syncWindowFromScroll]);
 
-  // Center reliably on Today strictly once on initial mount in "By Date" mode
+  // Center reliably on Today strictly once on initial mount
   useEffect(() => {
     if (viewMode !== "week" || hasAutoScrolled.current) return;
     hasAutoScrolled.current = true;
-    const t = setTimeout(() => {
-      scrollToDay(clampedToday, false);
-    }, 30);
+    const t = setTimeout(() => scrollToDay(clampedToday, false), 30);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode]);
 
-  // Clean up animation frames on unmount
+  // Re-clamp window if search/filter changes the list length
+  useEffect(() => {
+    if (viewMode === "week") syncWindowFromScroll();
+  }, [filteredDays.length, viewMode, syncWindowFromScroll]);
+
   useEffect(() => () => {
     stopLerp();
     if (scrollInfoRafRef.current) cancelAnimationFrame(scrollInfoRafRef.current);
@@ -207,7 +212,7 @@ export function AllDaysView({
 
   // Native non-passive wheel + drag listeners:
   // - Plain vertical wheel glides smoothly via rAF lerp
-  // - Shift+wheel, trackpad deltaX, and scrollbar drag cancel lerp immediately so nothing snaps back
+  // - Shift+wheel, trackpad deltaX, and scrollbar drag cancel lerp immediately
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el || viewMode !== "week") return;
@@ -218,13 +223,11 @@ export function AllDaysView({
     };
 
     const onWheel = (e) => {
-      // Shift+wheel or horizontal trackpad swipe: let the browser scroll natively
       if (e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) {
         cancelAutoScroll();
         return;
       }
       e.preventDefault();
-      // Normalize line-mode wheel deltas (Firefox) vs pixel-mode (Chrome/Edge)
       const scale = e.deltaMode === 1 ? 32 : 1;
       const delta = e.deltaY * scale * 1.15;
       const base = animRafRef.current ? targetScrollRef.current : el.scrollLeft;
@@ -248,16 +251,15 @@ export function AllDaysView({
     if (scrollInfoRafRef.current) return;
     scrollInfoRafRef.current = requestAnimationFrame(() => {
       scrollInfoRafRef.current = null;
-      updateVisibleRange();
+      syncWindowFromScroll();
     });
-  }, [updateVisibleRange]);
+  }, [syncWindowFromScroll]);
 
   const shiftDays = (deltaDays) => {
     const el = scrollerRef.current;
     if (!el) return;
-    const step = 222; // col width + gap
     const base = animRafRef.current ? targetScrollRef.current : el.scrollLeft;
-    startLerp(base + deltaDays * step);
+    startLerp(base + deltaDays * COL_STRIDE);
   };
 
   const jumpToDate = (dateStr) => {
@@ -278,9 +280,7 @@ export function AllDaysView({
     }
   };
 
-  const jumpToToday = () => {
-    jumpToDate(toDateInputValue(dateForDay(clampedToday)));
-  };
+  const jumpToToday = () => jumpToDate(toDateInputValue(dateForDay(clampedToday)));
 
   const toggleStage = (stage) => {
     setOpenStages((prev) => {
@@ -298,18 +298,22 @@ export function AllDaysView({
 
   const selectedPlan = PLAN_365.find((d) => d.day === selectedDayNum) || PLAN_365[clampedToday - 1];
 
+  // Windowed slice + virtual left/right spacer widths
+  const safeStart = Math.max(0, Math.min(windowBounds.start, filteredDays.length));
+  const safeEnd = Math.max(safeStart, Math.min(windowBounds.end, filteredDays.length));
+  const windowedDays = filteredDays.slice(safeStart, safeEnd);
+  const leftSpacer = safeStart * COL_STRIDE;
+  const rightSpacer = Math.max(0, (filteredDays.length - safeEnd) * COL_STRIDE);
+
   return (
     <div className="planner-shell-page">
-      {/* ── SINGLE FOCUS FLOW-STYLE STUDY PLANNER CARD ────────────────────── */}
       <Card style={{ padding: "22px 24px" }}>
         {/* Header row */}
         <div className="planner-header" style={{ marginBottom: 16 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
               <CalendarRange size={16} color="#6EE7B7" />
-              <h1 style={{ fontSize: 18, fontWeight: 700, color: "#fff", margin: 0 }}>
-                Study Planner
-              </h1>
+              <h1 className="page-title">Study Planner</h1>
             </div>
             <div style={{ fontSize: 12, color: "#64748B" }}>
               {totalDone} of 365 days complete · scroll smoothly to move through dates or pick any date
@@ -357,28 +361,21 @@ export function AllDaysView({
               </div>
             )}
 
-            <button onClick={jumpToToday} style={pillBtn("#6EE7B7")}>
-              Today
-            </button>
+            <button onClick={jumpToToday} className="btn-accent-soft">Today</button>
           </div>
         </div>
 
         {/* Search + Filter Row */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 16 }}>
-          <div style={{
-            display: "flex", alignItems: "center", gap: 8, flex: "1 1 200px",
-            background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
-            borderRadius: 8, padding: "6px 11px",
-          }}>
+        <div className="toolbar-row" style={{ marginBottom: 16 }}>
+          <div className="search-box" style={{ flex: "1 1 200px" }}>
             <Search size={12} color="#64748B" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter tasks, days, or topics..."
-              style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#E2E8F0", fontSize: 12, fontFamily: "inherit", padding: 0 }}
             />
             {query && (
-              <button onClick={() => setQuery("")} style={ghostBtn}><X size={12} /></button>
+              <button className="btn-icon-ghost" onClick={() => setQuery("")}><X size={12} /></button>
             )}
           </div>
 
@@ -389,26 +386,28 @@ export function AllDaysView({
               { id: "missed", label: "Missed" },
               { id: "upcoming", label: "Upcoming" },
             ].map((f) => (
-              <button key={f.id} onClick={() => setFilter(f.id)} style={filterPill(filter === f.id)}>
+              <button
+                key={f.id}
+                onClick={() => setFilter(f.id)}
+                className={`ui-pill ${filter === f.id ? "ui-pill-active" : ""}`}
+              >
                 {f.label}
               </button>
             ))}
           </div>
         </div>
 
-        {/* ── BY DATE: SMOOTH HORIZONTAL SCROLLER WITH NO CLIPPED TASKS ───── */}
+        {/* ── BY DATE: WINDOWED HORIZONTAL SCROLLER ─────────────────────────── */}
         {viewMode === "week" && (
           filteredDays.length === 0 ? (
             <div style={{ textAlign: "center", padding: "48px 16px", color: "#64748B", fontSize: 13 }}>
               No days match this search or filter.
             </div>
           ) : (
-            <div
-              ref={scrollerRef}
-              onScroll={handleScroll}
-              className="planner-hscroll"
-            >
-              {filteredDays.map((d) => {
+            <div ref={scrollerRef} onScroll={handleScroll} className="planner-hscroll">
+              {leftSpacer > 0 && <div style={{ flex: `0 0 ${leftSpacer - COL_GAP}px` }} aria-hidden="true" />}
+
+              {windowedDays.map((d) => {
                 const date = dateForDay(d.day);
                 const weekday = date.toLocaleDateString(undefined, { weekday: "short" }).toUpperCase();
                 const dateNum = date.getDate();
@@ -421,13 +420,8 @@ export function AllDaysView({
                 return (
                   <div
                     key={d.day}
-                    ref={(node) => {
-                      if (node) colRefs.current.set(d.day, node);
-                      else colRefs.current.delete(d.day);
-                    }}
                     className={`planner-col ${isToday ? "planner-col-today" : ""} ${isSelected ? "planner-col-selected" : ""}`}
                   >
-                    {/* Column Header */}
                     <div
                       onClick={() => {
                         setSelectedDayNum(d.day);
@@ -452,16 +446,13 @@ export function AllDaysView({
                           e.stopPropagation();
                           done ? markDayIncomplete?.(d.day) : markDayComplete?.(d.day);
                         }}
+                        className="btn-icon-ghost"
                         title={done ? "Undo — mark day incomplete" : "Mark day complete"}
-                        style={{ background: "none", border: "none", cursor: "pointer", padding: 2, display: "flex" }}
                       >
-                        {done
-                          ? <CheckCircle2 size={18} color="#6EE7B7" />
-                          : <Circle size={18} color="#475569" />}
+                        {done ? <CheckCircle2 size={18} color="#6EE7B7" /> : <Circle size={18} color="#475569" />}
                       </button>
                     </div>
 
-                    {/* Focus + status */}
                     <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 6 }}>
                       {isToday && (
                         <span style={{ fontSize: 8, fontWeight: 700, color: "#6EE7B7", background: "rgba(110,231,183,0.12)", padding: "2px 5px", borderRadius: 4 }}>
@@ -496,7 +487,6 @@ export function AllDaysView({
                       {cleanText(d.focus)}
                     </div>
 
-                    {/* Stacked Track Cards — ALL 4 always visible with zero clipping */}
                     <div className="planner-col-tasks">
                       {TRACK_DEFS.map((t) => {
                         const Icon = t.icon;
@@ -516,9 +506,7 @@ export function AllDaysView({
                           >
                             <div style={{ display: "flex", alignItems: "flex-start", gap: 7 }}>
                               <div style={{ marginTop: 1, flexShrink: 0 }}>
-                                {tDone
-                                  ? <CheckCircle2 size={13} color="#6EE7B7" />
-                                  : <Circle size={13} color="#475569" />}
+                                {tDone ? <CheckCircle2 size={13} color="#6EE7B7" /> : <Circle size={13} color="#475569" />}
                               </div>
                               <div style={{ minWidth: 0, flex: 1 }}>
                                 <div style={{
@@ -531,8 +519,7 @@ export function AllDaysView({
                                 </div>
                                 <span style={{
                                   display: "inline-flex", alignItems: "center", gap: 3,
-                                  fontSize: 8.5, fontWeight: 700, color: t.color,
-                                  letterSpacing: "0.04em",
+                                  fontSize: 8.5, fontWeight: 700, color: t.color, letterSpacing: "0.04em",
                                 }}>
                                   <Icon size={9} /> {t.label.toUpperCase()}
                                 </span>
@@ -545,11 +532,13 @@ export function AllDaysView({
                   </div>
                 );
               })}
+
+              {rightSpacer > 0 && <div style={{ flex: `0 0 ${rightSpacer - COL_GAP}px` }} aria-hidden="true" />}
             </div>
           )
         )}
 
-        {/* ── BY VOLUME: COLLAPSIBLE FULL LIST ────────────────────────────── */}
+        {/* ── BY VOLUME: COLLAPSIBLE FULL LIST ──────────────────────────────── */}
         {viewMode === "volume" && (
           <div style={{ maxHeight: 560, overflowY: "auto", paddingRight: 4 }}>
             {stages.map(([stage, days]) => {
@@ -614,7 +603,6 @@ export function AllDaysView({
         )}
       </Card>
 
-      {/* ── SELECTED DAY DETAILS PANEL (BELOW CARD) ───────────────────────── */}
       {viewMode === "week" && selectedPlan && (
         <div className="planner-detail-expand">
           <DayDetailPanel
@@ -652,12 +640,12 @@ function DayDetailPanel({ plan, done, onMarkDone, onUndo, isTrackComplete, onTog
           </div>
         </div>
 
-        <button onClick={done ? onUndo : onMarkDone} style={pillBtn(done ? "#FB923C" : "#6EE7B7")}>
+        <button onClick={done ? onUndo : onMarkDone} className={done ? "btn-surface" : "btn-accent-soft"} style={done ? { color: "#FB923C", borderColor: "rgba(251,146,60,0.4)" } : undefined}>
           {done ? <><Undo2 size={12} /> Undo day</> : <><CheckCircle2 size={12} /> Mark day complete</>}
         </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 10, marginBottom: 12 }}>
+      <div className="track-grid-4" style={{ marginBottom: 12 }}>
         {TRACK_DEFS.map((t) => {
           const Icon = t.icon;
           return (
@@ -743,11 +731,7 @@ function DayRow({ plan, isToday, done, onMarkDone, onUndo, isTrackComplete, onTo
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <button
-          onClick={done ? onUndo : onMarkDone}
-          title={done ? "Undo — mark this day incomplete" : "Mark this day complete"}
-          style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", flexShrink: 0 }}
-        >
+        <button onClick={done ? onUndo : onMarkDone} className="btn-icon-ghost" title={done ? "Undo" : "Mark complete"}>
           {done ? <CheckCircle2 size={18} color="#6EE7B7" /> : <Circle size={18} color="#475569" />}
         </button>
 
@@ -766,22 +750,19 @@ function DayRow({ plan, isToday, done, onMarkDone, onUndo, isTrackComplete, onTo
               {tasksDone}/4 tasks
             </span>
           </div>
-          <div style={{
-            fontSize: 12.5, color: done ? "#64748B" : "#E2E8F0", marginTop: 3,
-            textDecoration: done ? "line-through" : "none",
-          }}>
+          <div style={{ fontSize: 12.5, color: done ? "#64748B" : "#E2E8F0", marginTop: 3, textDecoration: done ? "line-through" : "none" }}>
             {cleanText(plan.focus)}
           </div>
         </div>
 
-        <button onClick={() => setExpanded((v) => !v)} style={ghostBtn}>
+        <button onClick={() => setExpanded((v) => !v)} className="btn-icon-ghost">
           {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
         </button>
       </div>
 
       {expanded && (
         <div className="planner-detail-expand" style={{ marginTop: 10, marginLeft: 30 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
+          <div className="track-grid-4">
             {TRACK_DEFS.map((t) => {
               const Icon = t.icon;
               return (
@@ -815,7 +796,8 @@ function TrackLine({ icon, label, text, done, onToggle }) {
     >
       <button
         onClick={(e) => { e.stopPropagation(); onToggle?.(); }}
-        style={{ background: "none", border: "none", cursor: "pointer", padding: 0, marginTop: 1, display: "flex", flexShrink: 0 }}
+        className="btn-icon-ghost"
+        style={{ padding: 0, marginTop: 1 }}
       >
         {done ? <CheckCircle2 size={14} color="#6EE7B7" /> : <Circle size={14} color="#475569" />}
       </button>
@@ -842,20 +824,3 @@ function ProgressBar({ pct, color }) {
     </div>
   );
 }
-
-const pillBtn = (color) => ({
-  display: "flex", alignItems: "center", gap: 6, background: `${color}1A`, border: `1px solid ${color}55`,
-  color, borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-  whiteSpace: "nowrap",
-});
-
-const filterPill = (active) => ({
-  background: active ? "rgba(110,231,183,0.14)" : "rgba(255,255,255,0.03)",
-  border: active ? "1px solid rgba(110,231,183,0.4)" : "1px solid rgba(255,255,255,0.08)",
-  color: active ? "#6EE7B7" : "#94A3B8",
-  borderRadius: 8, padding: "5px 11px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-});
-
-const ghostBtn = {
-  background: "none", border: "none", cursor: "pointer", color: "#64748B", padding: 2, display: "flex", alignItems: "center",
-};

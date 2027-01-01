@@ -42,12 +42,12 @@ export function ResourcesView({
   };
 
   return (
-    <div style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 60px" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 4 }}>
+    <div className="page-shell">
+      <div className="page-header" style={{ marginBottom: 4 }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
             {tab === "resources" ? <Library size={18} color="#C4B5FD" /> : <Link2 size={18} color="#93C5FD" />}
-            <h1 style={{ fontSize: 18, fontWeight: 700, color: "#fff", margin: 0 }}>
+            <h1 className="page-title">
               Resources &amp; Links
             </h1>
           </div>
@@ -111,22 +111,7 @@ export function ResourcesView({
                   onKeyDown={(e) => e.key === "Enter" && handleAddLink()}
                   style={{ ...inputStyle, flex: "1 1 240px" }}
                 />
-                <button
-                  onClick={handleAddLink}
-                  style={{
-                    background: "#6EE7B7",
-                    color: "#000",
-                    border: "none",
-                    borderRadius: 6,
-                    padding: "8px 14px",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}
-                >
+                <button onClick={handleAddLink} className="btn-accent">
                   <Plus size={13} /> Add
                 </button>
               </div>

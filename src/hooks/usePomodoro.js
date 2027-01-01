@@ -29,7 +29,9 @@ export function usePomodoro(initialSettings = POMODORO_SETTINGS, onPhaseComplete
 
   const intervalRef = useRef(null);
   const onPhaseCompleteRef = useRef(onPhaseComplete);
-  onPhaseCompleteRef.current = onPhaseComplete;
+  useEffect(() => {
+    onPhaseCompleteRef.current = onPhaseComplete;
+  }, [onPhaseComplete]);
 
   const nextPhase = useCallback((currentPhase, count, { skipped = false } = {}) => {
     let newPhase;

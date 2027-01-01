@@ -51,16 +51,6 @@ export const QUOTES = [
 ];
 
 // ─── Field schemas for each Project Consistency database ──────────────────────
-export const GOAL_FIELDS = [
-  { key: "goal",     label: "Goal",     type: "text" },
-  { key: "status",   label: "Status",   type: "select", options: ["Not Started", "In Progress", "Completed"] },
-  { key: "priority", label: "Priority", type: "select", options: ["Low", "Medium", "High"] },
-  { key: "area",     label: "Area",     type: "text" },
-  { key: "deadline", label: "Deadline", type: "date" },
-  { key: "progress", label: "Progress", type: "progress" },
-  { key: "notes",    label: "Notes",    type: "text" },
-];
-
 export const CERTIFICATION_FIELDS = [
   { key: "certificate", label: "Certificate", type: "text" },
   { key: "provider",    label: "Provider",    type: "text" },
@@ -82,13 +72,6 @@ export const NOTE_FIELDS = [
   { key: "subject", label: "Subject", type: "text" },
   { key: "tags",    label: "Tags (comma separated)", type: "text" },
   { key: "content", label: "Content", type: "textarea" },
-];
-
-export const HABIT_FIELDS = [
-  { key: "habit",          label: "Habit",          type: "text" },
-  { key: "frequency",      label: "Frequency",      type: "select", options: ["Daily", "Weekly"] },
-  { key: "currentStreak",  label: "Current Streak", type: "number" },
-  { key: "longestStreak",  label: "Longest Streak", type: "number" },
 ];
 
 export const ROADMAP_FIELDS = [
@@ -115,36 +98,4 @@ export const DEV_PROJECT_FIELDS = [
   { key: "endDate",    label: "End Date",   type: "date" },
   { key: "progress",   label: "Progress",   type: "progress" },
   { key: "github",     label: "GitHub",     type: "text" },
-];
-
-// ─── Study Sessions database — 🧠 Study Sessions ────────────────────────────
-export const STUDY_SESSION_FIELDS = [
-  { key: "session",   label: "Session",   type: "text" },
-  { key: "date",      label: "Date",      type: "date" },
-  { key: "subject",   label: "Subject",   type: "text" },
-  { key: "duration",  label: "Duration (min)", type: "number" },
-  { key: "focus",     label: "Focus",     type: "select", options: ["Deep Work", "Review", "Practice", "Reading", "Project Work"] },
-  { key: "completed", label: "Completed", type: "select", options: ["No", "Yes"] },
-];
-
-// ─── Daily Planner — 📅 Daily Planner ───────────────────────────────────────
-export const DAILY_TASK_FIELDS = [
-  { key: "task",     label: "Task",     type: "text" },
-  { key: "date",     label: "Date",     type: "date" },
-  { key: "timeSlot", label: "Time Slot", type: "select", options: ["Morning (7-9AM)", "College (9-4PM)", "Evening (7-9PM)", "Night (9-11PM)", "Weekend Block"] },
-  { key: "priority", label: "Priority", type: "select", options: ["Low", "Medium", "High"] },
-  { key: "status",   label: "Status",   type: "select", options: ["Not Started", "In Progress", "Completed"] },
-];
-
-// ─── Weekly Review ───────────────────────────────────────────────────────────
-export const WEEKLY_REVIEW_FIELDS = [
-  { key: "weekOf",            label: "Week Of",                 type: "date" },
-  { key: "hoursStudied",      label: "Hours Studied",           type: "number" },
-  { key: "targetAchieved",    label: "Target Achieved",         type: "select", options: ["No", "Yes"] },
-  { key: "certsCompleted",    label: "Certificates Completed",  type: "number" },
-  { key: "projectsCompleted", label: "Projects Completed",      type: "number" },
-  { key: "leetcodeSolved",    label: "LeetCode Solved",         type: "number" },
-  { key: "wins",              label: "Wins",                    type: "textarea" },
-  { key: "improvements",      label: "Improvements",            type: "textarea" },
-  { key: "planNextWeek",      label: "Plan For Next Week",      type: "textarea" },
 ];

@@ -12,6 +12,10 @@ export const PRESET_PROJECTS = [
   { id: "p2", name: "Portfolio Site", color: "#34D399" },
 ];
 
+export const PROJECT_COLORS = [
+  "#6EE7B7", "#93C5FD", "#C4B5FD", "#FCD34D", "#FB923C", "#F472B6", "#34D399", "#FCA5A5",
+];
+
 export const DEFAULT_GOALS = {
   daily:   5 * 3600,   // 5 hours in seconds
   weekly:  30 * 3600,  // 30 hours in seconds
@@ -33,17 +37,45 @@ export const NAV_ITEMS = [
   { id: "settings",  label: "Settings"  },
 ];
 
-// "Project Consistency" feature set — life/career operating system
 export const CONSISTENCY_NAV_ITEMS = [
-  { id: "dailyPlan",         label: "Daily Plan" },
-  { id: "allDays",           label: "All Days" },
+  { id: "today",             label: "Today"                },
+  { id: "allDays",           label: "All Days"             },
+  { id: "roadmap",           label: "Roadmap"              },
+  { id: "projects",          label: "Projects"             },
+  { id: "certifications",    label: "Certifications"       },
+  { id: "placement",         label: "Placement"            },
   { id: "syllabusResources", label: "Resources (Syllabus)" },
-  { id: "dailyMission",   label: "Daily Mission"  },
-  { id: "roadmap",        label: "Roadmap"        },
-  { id: "projects",       label: "Projects"       },
-  { id: "certifications", label: "Certifications" },
-  { id: "resources",      label: "Resources & Links" },
-  { id: "notes",          label: "Notes"          },
-  { id: "statistics",     label: "Statistics"     },
-  { id: "placement",      label: "Placement"      },
+  { id: "resources",         label: "Resources & Links"    },
+  { id: "notes",             label: "Notes"                },
+  { id: "statistics",        label: "Statistics"           },
 ];
+
+// Hash routing slugs (#dashboard, #today, #all-days, ...)
+export const VIEW_SLUGS = {
+  dashboard:         "dashboard",
+  today:             "today",
+  timer:             "timer",
+  reports:           "reports",
+  settings:          "settings",
+  allDays:           "all-days",
+  roadmap:           "roadmap",
+  projects:          "projects",
+  certifications:    "certifications",
+  placement:         "placement",
+  syllabusResources: "syllabus-resources",
+  resources:         "resources",
+  notes:             "notes",
+  statistics:        "statistics",
+};
+
+// Reverse lookup + legacy aliases so old bookmarks keep working
+export const SLUG_TO_VIEW = {
+  ...Object.fromEntries(Object.entries(VIEW_SLUGS).map(([id, slug]) => [slug, id])),
+  dailyplan:    "today",
+  "daily-plan": "today",
+  dailymission: "today",
+  "daily-mission": "today",
+  alldays:      "allDays",
+  linkvault:    "resources",
+  "link-vault": "resources",
+};

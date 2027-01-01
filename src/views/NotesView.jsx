@@ -83,7 +83,6 @@ export function NotesView({ notes = [], addItem, updateItem, deleteItem, showNot
   useEffect(() => {
     if (isCreating) return;
     if (activeNote) {
-      if (selectedId !== activeNote.id) setSelectedId(activeNote.id);
       setDraft({
         title: activeNote.title || "",
         subject: activeNote.subject || "",
@@ -180,31 +179,17 @@ export function NotesView({ notes = [], addItem, updateItem, deleteItem, showNot
               </div>
             </div>
 
-            <button
-              onClick={startNewNote}
-              style={{
-                display: "inline-flex", alignItems: "center", gap: 4,
-                padding: "7px 12px", borderRadius: 8, border: "none",
-                background: "#6EE7B7", color: "#000",
-                fontSize: 11, fontWeight: 700, fontFamily: "inherit", cursor: "pointer",
-              }}
-            >
+            <button onClick={startNewNote} className="btn-accent" style={{ padding: "7px 12px", fontSize: 11 }}>
               <Plus size={13} /> New
             </button>
           </div>
 
-          {/* Search */}
-          <div style={{
-            display: "flex", alignItems: "center", gap: 7,
-            background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
-            borderRadius: 8, padding: "7px 10px", marginBottom: 8,
-          }}>
+          <div className="search-box" style={{ marginBottom: 8 }}>
             <Search size={12} color="#64748B" />
             <input
               placeholder="Search notes..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: "#E2E8F0", fontSize: 12, fontFamily: "inherit", padding: 0 }}
             />
           </div>
 
@@ -332,29 +317,11 @@ export function NotesView({ notes = [], addItem, updateItem, deleteItem, showNot
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <button
-                    onClick={handleDelete}
-                    style={{
-                      display: "inline-flex", alignItems: "center", gap: 5,
-                      padding: "7px 12px", borderRadius: 8, cursor: "pointer",
-                      fontSize: 11, fontWeight: 700, fontFamily: "inherit",
-                      background: "rgba(252,165,165,0.1)",
-                      border: "1px solid rgba(252,165,165,0.3)",
-                      color: "#FCA5A5",
-                    }}
-                  >
+                  <button onClick={handleDelete} className="btn-danger-ghost">
                     <Trash2 size={12} /> {isCreating ? "Cancel" : "Delete"}
                   </button>
 
-                  <button
-                    onClick={handleSave}
-                    style={{
-                      display: "inline-flex", alignItems: "center", gap: 6,
-                      padding: "7px 14px", borderRadius: 8, border: "none",
-                      background: "#6EE7B7", color: "#000", cursor: "pointer",
-                      fontSize: 11, fontWeight: 700, fontFamily: "inherit",
-                    }}
-                  >
+                  <button onClick={handleSave} className="btn-accent" style={{ padding: "7px 14px", fontSize: 11 }}>
                     <Save size={12} /> Save Changes
                   </button>
                 </div>

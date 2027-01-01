@@ -1,7 +1,7 @@
 import {
   BarChart2, Clock, TrendingUp, Settings,
   Target, Map, Award, StickyNote, Library, GraduationCap,
-  CalendarDays, Code2, BarChart3, Rocket,
+  CalendarDays, Code2, BarChart3,
   CalendarRange, BookMarked, X, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { NAV_ITEMS, CONSISTENCY_NAV_ITEMS } from "../data/constants";
@@ -12,10 +12,9 @@ const ICONS = {
   timer: Clock,
   reports: TrendingUp,
   settings: Settings,
-  dailyPlan: CalendarDays,
+  today: CalendarDays,
   allDays: CalendarRange,
   syllabusResources: BookMarked,
-  dailyMission: Rocket,
   roadmap: Map,
   projects: Code2,
   certifications: Award,
@@ -35,7 +34,7 @@ const pick = (ids) => ids.map((id) => ALL_ITEMS_BY_ID[id]).filter(Boolean);
 const NAV_GROUPS = [
   {
     label: "OVERVIEW & PLAN",
-    items: pick(["dashboard", "timer", "dailyPlan", "dailyMission", "allDays"]),
+    items: pick(["dashboard", "today", "timer", "allDays"]),
   },
   {
     label: "CAREER",

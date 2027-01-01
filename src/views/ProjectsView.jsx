@@ -64,7 +64,10 @@ function computeProgress(draft) {
  * extended with mini goals (milestones), auto-calculated progress,
  * tech stack, GitHub link, dates, and project notes.
  */
-export function ProjectsView({ devProjects = [], addItem, updateItem, deleteItem, showNotif }) {
+export function ProjectsView({ devProjects = [], addProject, updateProject, deleteProject, addItem, updateItem, deleteItem, showNotif }) {
+  const onAddProject = addProject || ((item) => addItem?.("devProjects", item));
+  const onUpdateProject = updateProject || ((id, patch) => updateItem?.("devProjects", id, patch));
+  const onDeleteProject = deleteProject || ((id) => deleteItem?.("devProjects", id));
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedId, setSelectedId] = useState(null);
@@ -99,7 +102,6 @@ export function ProjectsView({ devProjects = [], addItem, updateItem, deleteItem
   useEffect(() => {
     if (isCreating) return;
     if (activeProject) {
-      if (selectedId !== activeProject.id) setSelectedId(activeProject.id);
       setDraft({
         project: activeProject.project || "",
         status: activeProject.status || "Not Started",
@@ -149,7 +151,7 @@ export function ProjectsView({ devProjects = [], addItem, updateItem, deleteItem
       : draft.progress;
     setDraft((prev) => ({ ...prev, miniGoals: nextGoals, progress: nextProgress }));
     if (!isCreating && activeProject) {
-      updateItem?.("devProjects", activeProject.id, {
+      onUpdateProject(activeProject.id, {
         miniGoals: nextGoals,
         progress: nextProgress,
       });
@@ -190,11 +192,11 @@ export function ProjectsView({ devProjects = [], addItem, updateItem, deleteItem
       miniGoals: goals,
     };
     if (isCreating || !activeProject) {
-      addItem?.("devProjects", payload);
+      onAddProject(payload);
       setIsCreating(false);
       showNotif?.("Project created");
     } else {
-      updateItem?.("devProjects", activeProject.id, payload);
+      onUpdateProject(activeProject.id, payload);
       showNotif?.("Project saved");
     }
   };
@@ -205,7 +207,7 @@ export function ProjectsView({ devProjects = [], addItem, updateItem, deleteItem
       return;
     }
     if (!activeProject) return;
-    deleteItem?.("devProjects", activeProject.id);
+    onDeleteProject(activeProject.id);
     setSelectedId(null);
     showNotif?.("Project deleted");
   };
@@ -232,31 +234,17 @@ export function ProjectsView({ devProjects = [], addItem, updateItem, deleteItem
               </div>
             </div>
 
-            <button
-              onClick={startNewProject}
-              style={{
-                display: "inline-flex", alignItems: "center", gap: 4,
-                padding: "7px 12px", borderRadius: 8, border: "none",
-                background: "#6EE7B7", color: "#000",
-                fontSize: 11, fontWeight: 700, fontFamily: "inherit", cursor: "pointer",
-              }}
-            >
+            <button onClick={startNewProject} className="btn-accent" style={{ padding: "7px 12px", fontSize: 11 }}>
               <Plus size={13} /> New
             </button>
           </div>
 
-          {/* Search */}
-          <div style={{
-            display: "flex", alignItems: "center", gap: 7,
-            background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
-            borderRadius: 8, padding: "7px 10px", marginBottom: 8,
-          }}>
+          <div className="search-box" style={{ marginBottom: 8 }}>
             <Search size={12} color="#64748B" />
             <input
               placeholder="Search projects..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: "#E2E8F0", fontSize: 12, fontFamily: "inherit", padding: 0 }}
             />
           </div>
 
@@ -397,29 +385,11 @@ export function ProjectsView({ devProjects = [], addItem, updateItem, deleteItem
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <button
-                    onClick={handleDelete}
-                    style={{
-                      display: "inline-flex", alignItems: "center", gap: 5,
-                      padding: "7px 12px", borderRadius: 8, cursor: "pointer",
-                      fontSize: 11, fontWeight: 700, fontFamily: "inherit",
-                      background: "rgba(252,165,165,0.1)",
-                      border: "1px solid rgba(252,165,165,0.3)",
-                      color: "#FCA5A5",
-                    }}
-                  >
+                  <button onClick={handleDelete} className="btn-danger-ghost">
                     <Trash2 size={12} /> {isCreating ? "Cancel" : "Delete"}
                   </button>
 
-                  <button
-                    onClick={handleSave}
-                    style={{
-                      display: "inline-flex", alignItems: "center", gap: 6,
-                      padding: "7px 14px", borderRadius: 8, border: "none",
-                      background: "#6EE7B7", color: "#000", cursor: "pointer",
-                      fontSize: 11, fontWeight: 700, fontFamily: "inherit",
-                    }}
-                  >
+                  <button onClick={handleSave} className="btn-accent" style={{ padding: "7px 14px", fontSize: 11 }}>
                     <Save size={12} /> Save Changes
                   </button>
                 </div>
@@ -591,15 +561,7 @@ export function ProjectsView({ devProjects = [], addItem, updateItem, deleteItem
                       padding: "8px 10px", fontSize: 12, color: "#E2E8F0", fontFamily: "inherit",
                     }}
                   />
-                  <button
-                    onClick={handleAddGoal}
-                    style={{
-                      display: "inline-flex", alignItems: "center", gap: 5,
-                      padding: "8px 13px", borderRadius: 8, border: "1px solid rgba(110,231,183,0.35)",
-                      background: "rgba(110,231,183,0.12)", color: "#6EE7B7",
-                      fontSize: 11, fontWeight: 700, fontFamily: "inherit", cursor: "pointer",
-                    }}
-                  >
+                  <button onClick={handleAddGoal} className="btn-accent-soft">
                     <Plus size={12} /> Add
                   </button>
                 </div>

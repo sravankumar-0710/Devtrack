@@ -10,6 +10,36 @@ import {
   buildCategoryData, buildMonthlyTrendData, buildMonthDailyData,
 } from "../utils/helpers";
 
+function DurTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={ttpStyle}>
+      <div style={{ color: "#94A3B8", marginBottom: 3, fontSize: 11 }}>{label}</div>
+      <div style={{ color: "#6EE7B7", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
+    </div>
+  );
+}
+
+function WeekTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={ttpStyle}>
+      <div style={{ color: "#94A3B8", marginBottom: 3, fontSize: 11 }}>{label}</div>
+      <div style={{ color: "#93C5FD", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
+    </div>
+  );
+}
+
+function MonthTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={ttpStyle}>
+      <div style={{ color: "#94A3B8", marginBottom: 3, fontSize: 11 }}>{label}</div>
+      <div style={{ color: "#C4B5FD", fontWeight: 700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
+    </div>
+  );
+}
+
 export function ReportsView({ entries, categories, projects }) {
   const [period, setPeriod] = useState("week");
 
@@ -67,35 +97,6 @@ export function ReportsView({ entries, categories, projects }) {
     a.href = "data:text/csv;charset=utf-8,"+encodeURIComponent(rows.map(r=>r.join(",")).join("\n"));
     a.download = `devtrack-export-${new Date().toISOString().slice(0,10)}.csv`;
     a.click();
-  };
-
-  // Custom tooltips
-  const DurTooltip = ({ active, payload, label }) => {
-    if (!active||!payload?.length) return null;
-    return (
-      <div style={ttpStyle}>
-        <div style={{ color:"#94A3B8", marginBottom:3, fontSize:11 }}>{label}</div>
-        <div style={{ color:"#6EE7B7", fontWeight:700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
-      </div>
-    );
-  };
-  const WeekTooltip = ({ active, payload, label }) => {
-    if (!active||!payload?.length) return null;
-    return (
-      <div style={ttpStyle}>
-        <div style={{ color:"#94A3B8", marginBottom:3, fontSize:11 }}>{label}</div>
-        <div style={{ color:"#93C5FD", fontWeight:700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
-      </div>
-    );
-  };
-  const MonthTooltip = ({ active, payload, label }) => {
-    if (!active||!payload?.length) return null;
-    return (
-      <div style={ttpStyle}>
-        <div style={{ color:"#94A3B8", marginBottom:3, fontSize:11 }}>{label}</div>
-        <div style={{ color:"#C4B5FD", fontWeight:700 }}>{fmtDuration(payload[0].payload.seconds)}</div>
-      </div>
-    );
   };
 
   const tickFmt = (v) => v < 1 ? `${Math.round(v*60)}m` : `${v}h`;

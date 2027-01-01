@@ -1,30 +1,27 @@
-import { useState, useEffect } from "react";
-import { ref, onValue, set } from "firebase/database";
+import { useState, useEffect, useCallback } from "react";
+import { ref, onValue, set, update, remove } from "firebase/database";
 import { db } from "../firebase";
 import { CAREER_LEVELS, INITIAL_LEARNING, CERT_ROADMAP_PRESET } from "../data/consistencyConstants";
 
-/**
- * useConsistencyData — syncs the "Project Consistency" feature set
- * (Goals, Roadmap, Certifications, Habits, Notes, Resources, Placement)
- * to/from Firebase Realtime Database, mirroring the same pattern as
- * useFirebaseData. Stored under users/{uid}/consistency/*.
- */
+function makeId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
 const COLLECTIONS = [
-  "lifeGoals",
-  "habits",
   "certifications",
   "notes",
   "resources",
   "roadmapItems",
   "placementItems",
   "devProjects",
-  "studySessions",
-  "dailyTasks",
-  "weeklyReviews",
   "linkCards",
 ];
 
-export function useConsistencyData(uid) {
+/**
+ * useConsistencyData — syncs Consistency collections under users/{uid}/consistency/*
+ * using per-item keyed writes and error reporting.
+ */
+export function useConsistencyData(uid, onError) {
   const [state, setState] = useState(() =>
     COLLECTIONS.reduce((acc, c) => ({ ...acc, [c]: [] }), {})
   );
@@ -34,78 +31,99 @@ export function useConsistencyData(uid) {
   });
   const [synced, setSynced] = useState(false);
 
+  const reportError = useCallback((label, err) => {
+    console.error(`Firebase error (${label}):`, err);
+    onError?.(`Failed to save (${label}). Check your connection.`);
+  }, [onError]);
+
   useEffect(() => {
     if (!uid) return;
 
     const r = ref(db, `users/${uid}/consistency`);
-    const unsub = onValue(r, (snap) => {
-      const val = snap.val();
-      if (val) {
-        const next = {};
-        COLLECTIONS.forEach((c) => {
-          next[c] = val[c] ? Object.values(val[c]) : [];
-        });
-        setState(next);
-        setMission(val.mission || mission);
-      } else {
-        // First run — seed roadmap with the planned learning track
-        const seededRoadmap = INITIAL_LEARNING.map((name, i) => ({
-          id: `seed-${i}`,
-          item: name,
-          stage: CAREER_LEVELS[Math.min(i, CAREER_LEVELS.length - 1)],
-          status: i === 0 ? "In Progress" : "Not Started",
-          progress: 0,
-        }));
-        const seededCerts = CERT_ROADMAP_PRESET.map((name, i) => ({
-          id: `cert-seed-${i}`,
-          certificate: name,
-          provider: "",
-          status: "Not Started",
-          startDate: "",
-          endDate: "",
-          credential: "",
-        }));
-        set(ref(db, `users/${uid}/consistency`), {
-          roadmapItems: arrayToObject(seededRoadmap),
-          certifications: arrayToObject(seededCerts),
-          mission,
-        });
+    const unsub = onValue(
+      r,
+      (snap) => {
+        const val = snap.val();
+        if (val) {
+          const next = {};
+          COLLECTIONS.forEach((c) => {
+            next[c] = val[c] ? Object.values(val[c]) : [];
+          });
+          setState(next);
+          if (val.mission) setMission(val.mission);
+        } else {
+          const seededRoadmap = INITIAL_LEARNING.map((name, i) => ({
+            id: `seed-${i}`,
+            item: name,
+            stage: CAREER_LEVELS[Math.min(i, CAREER_LEVELS.length - 1)],
+            status: i === 0 ? "In Progress" : "Not Started",
+            progress: 0,
+          }));
+          const seededCerts = CERT_ROADMAP_PRESET.map((name, i) => ({
+            id: `cert-seed-${i}`,
+            certificate: name,
+            provider: "",
+            status: "Not Started",
+            startDate: "",
+            endDate: "",
+            credential: "",
+          }));
+          set(ref(db, `users/${uid}/consistency`), {
+            roadmapItems: arrayToObject(seededRoadmap),
+            certifications: arrayToObject(seededCerts),
+            mission,
+          }).catch((err) => reportError("consistency init", err));
+        }
+        setSynced(true);
+      },
+      (err) => {
+        reportError("consistency sync", err);
+        setSynced(true);
       }
-      setSynced(true);
-    });
+    );
 
     return unsub;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
-  const save = (col, arr) =>
-    set(ref(db, `users/${uid}/consistency/${col}`), arrayToObject(arr));
-
+  // ── Keyed per-item mutations ────────────────────────────────────────────────
   const addItem = (col, item) => {
+    const id = makeId();
     const now = new Date().toISOString();
-    const newItem = { ...item, id: `${Date.now()}`, createdAt: now };
-    const updated = [...state[col], newItem];
-    setState((s) => ({ ...s, [col]: updated }));
-    save(col, updated);
+    const newItem = { ...item, id, createdAt: now };
+    setState((s) => ({ ...s, [col]: [...(s[col] || []), newItem] }));
+    if (uid) {
+      set(ref(db, `users/${uid}/consistency/${col}/${id}`), newItem)
+        .catch((err) => reportError(`add ${col}`, err));
+    }
   };
 
   const updateItem = (col, id, patch) => {
-    const updated = state[col].map((it) =>
-      it.id === id ? { ...it, ...patch, updatedAt: new Date().toISOString() } : it
-    );
-    setState((s) => ({ ...s, [col]: updated }));
-    save(col, updated);
+    const nextPatch = { ...patch, updatedAt: new Date().toISOString() };
+    setState((s) => ({
+      ...s,
+      [col]: (s[col] || []).map((it) => (it.id === id ? { ...it, ...nextPatch } : it)),
+    }));
+    if (uid) {
+      update(ref(db, `users/${uid}/consistency/${col}/${id}`), nextPatch)
+        .catch((err) => reportError(`update ${col}`, err));
+    }
   };
 
   const deleteItem = (col, id) => {
-    const updated = state[col].filter((it) => it.id !== id);
-    setState((s) => ({ ...s, [col]: updated }));
-    save(col, updated);
+    setState((s) => ({ ...s, [col]: (s[col] || []).filter((it) => it.id !== id) }));
+    if (uid) {
+      remove(ref(db, `users/${uid}/consistency/${col}/${id}`))
+        .catch((err) => reportError(`delete ${col}`, err));
+    }
   };
 
   const saveMission = (m) => {
     setMission(m);
-    set(ref(db, `users/${uid}/consistency/mission`), m);
+    if (uid) {
+      set(ref(db, `users/${uid}/consistency/mission`), m)
+        .catch((err) => reportError("save mission", err));
+    }
   };
 
   return {

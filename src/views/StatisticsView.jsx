@@ -1,6 +1,6 @@
 import { BarChart3, Flame, Trophy, Award, Map, Code2, Clock, CalendarDays, Brain, CheckCircle2 } from "lucide-react";
 import { Card, SectionTitle, StatCard, ProgressBar } from "../components/UI";
-import { fmtH, today } from "../utils/helpers";
+import { fmtH } from "../utils/helpers";
 import { PLAN_365, VOLUME_TITLES, DSA_YEAR_TARGET, getTodayPlan, stageLabel } from "../data/curriculum365";
 
 export function StatisticsView({

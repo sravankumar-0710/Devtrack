@@ -95,5 +95,15 @@ export function useDocumentPiP() {
     rootRef.current = null;
   }, [pipWindow]);
 
-  return { pipWindow, open, close, isPiPSupported, rootRef };
+  const setRoot = useCallback((root) => {
+    rootRef.current = root;
+  }, []);
+
+  const renderIntoRoot = useCallback((element) => {
+    if (rootRef.current) rootRef.current.render(element);
+  }, []);
+
+  const hasRoot = useCallback(() => !!rootRef.current, []);
+
+  return { pipWindow, open, close, isPiPSupported, rootRef, setRoot, renderIntoRoot, hasRoot };
 }

@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { Play, Pause, Square, Edit3, SkipForward, RefreshCw, Plus, X, Check, PictureInPicture2, Settings2 } from "lucide-react";
+import { Play, Pause, Square, Edit3, SkipForward, RefreshCw, Plus, X, PictureInPicture2, Settings2 } from "lucide-react";
 import { Card }              from "../components/Card";
 import { ManualEntryModal }  from "../components/ManualEntryModal";
 import { FloatingTimer }     from "../components/FloatingTimer";
@@ -91,13 +91,13 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
       mountEl.style.height = "100vh";
       win.document.body.appendChild(mountEl);
     }
-    if (!stopwatchPip.rootRef.current) stopwatchPip.rootRef.current = createRoot(mountEl);
+    if (!stopwatchPip.hasRoot()) stopwatchPip.setRoot(createRoot(mountEl));
   };
 
   // Keep the floating window's contents in sync with the live timer
   useEffect(() => {
-    if (!stopwatchPip.pipWindow || !stopwatchPip.rootRef.current) return;
-    stopwatchPip.rootRef.current.render(
+    if (!stopwatchPip.pipWindow || !stopwatchPip.hasRoot()) return;
+    stopwatchPip.renderIntoRoot(
       <FloatingTimer
         elapsedLabel={fmt(timer.elapsed)}
         isRunning={timer.isRunning}
@@ -124,12 +124,12 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
       mountEl.style.height = "100vh";
       win.document.body.appendChild(mountEl);
     }
-    if (!pomodoroPip.rootRef.current) pomodoroPip.rootRef.current = createRoot(mountEl);
+    if (!pomodoroPip.hasRoot()) pomodoroPip.setRoot(createRoot(mountEl));
   };
 
   useEffect(() => {
-    if (!pomodoroPip.pipWindow || !pomodoroPip.rootRef.current) return;
-    pomodoroPip.rootRef.current.render(
+    if (!pomodoroPip.pipWindow || !pomodoroPip.hasRoot()) return;
+    pomodoroPip.renderIntoRoot(
       <FloatingPomodoro
         timeLabel={fmt(pomodoro.timeLeft)}
         phaseLabel={phaseLabels[pomodoro.phase]}
@@ -144,7 +144,8 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
 
   const handleConfirm = () => {
     if (!pendingResult) return;
-    addEntry({ date: today(), ...pendingResult, manual: false });
+    const { projectId, ...rest } = pendingResult;
+    addEntry({ date: today(), ...rest, project: projectId || "", manual: false });
     setPendingResult(null);
   };
 
@@ -475,8 +476,41 @@ export function TimerView({ entries, categories, projects, addEntry, addCategory
               })()}
             </div>
 
-            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 24 }}>
+            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 20 }}>
               Sessions completed: <strong style={{ color: "#fff" }}>{pomodoro.sessionCount}</strong>
+            </div>
+
+            {/* Category & project context for Pomodoro auto-logging */}
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap", marginBottom: 22 }}>
+              <select
+                value={timer.sessionMeta.categoryId || ""}
+                onChange={(e) => timer.setSessionMeta((p) => ({ ...p, categoryId: e.target.value }))}
+                style={{
+                  background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)",
+                  borderRadius: 8, color: "#E2E8F0", fontFamily: "inherit", fontSize: 12,
+                  padding: "7px 10px", minWidth: 150, width: "auto", outline: "none", cursor: "pointer",
+                }}
+              >
+                <option value="">Activity ({categories[0]?.name || "default"})</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+
+              <select
+                value={timer.sessionMeta.projectId || ""}
+                onChange={(e) => timer.setSessionMeta((p) => ({ ...p, projectId: e.target.value }))}
+                style={{
+                  background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)",
+                  borderRadius: 8, color: "#E2E8F0", fontFamily: "inherit", fontSize: 12,
+                  padding: "7px 10px", minWidth: 150, width: "auto", outline: "none", cursor: "pointer",
+                }}
+              >
+                <option value="">No project</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
             </div>
 
             <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
