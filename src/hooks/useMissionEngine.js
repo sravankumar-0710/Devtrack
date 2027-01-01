@@ -13,6 +13,24 @@ import {
 } from "../engine/missionEngine";
 
 const ALL_TRACK_KEYS = ["t1", "t2", "t3", "t4"];
+const LOCAL_KEY = "devtrack_local_engine";
+
+function readLocalEngine() {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalEngine(next) {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
+  } catch (err) {
+    console.error("LocalStorage error:", err);
+  }
+}
 
 function dsaDateKey(dayNum) {
   return dateForDay(dayNum).toISOString().slice(0, 10);
@@ -26,8 +44,16 @@ export function useMissionEngine(uid, onError) {
   const [engineState, setEngineState] = useState(emptyEngineState());
   const [synced, setSynced] = useState(false);
 
+  const isLocal = uid === "local";
+
   useEffect(() => {
     if (!uid) return;
+    if (uid === "local") {
+      const val = readLocalEngine();
+      setEngineState(val ? { ...emptyEngineState(), ...val } : emptyEngineState());
+      setSynced(true);
+      return;
+    }
     const r = ref(db, `users/${uid}/missionEngine`);
     const unsub = onValue(
       r,
@@ -47,13 +73,17 @@ export function useMissionEngine(uid, onError) {
 
   const persist = useCallback((next) => {
     setEngineState(next);
+    if (isLocal) {
+      writeLocalEngine(next);
+      return;
+    }
     if (uid) {
       set(ref(db, `users/${uid}/missionEngine`), next).catch((err) => {
         console.error("Firebase error (missionEngine write):", err);
         onError?.("Failed to save progress. Check your connection.");
       });
     }
-  }, [uid, onError]);
+  }, [uid, isLocal, onError]);
 
   // Keep completedTracks, completedDays, and DSA log in sync
   const syncDayFromTracks = (state, dayNum) => {

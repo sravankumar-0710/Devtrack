@@ -1228,3 +1228,16 @@ html {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
 }
+
+/* Ensure paired dashboard columns align cleanly without bottom gaps */
+.dash-main-grid {
+  align-items: stretch;
+}
+
+.dash-two-col {
+  align-items: stretch;
+}
+
+.dash-col-stack > div:last-child {
+  flex: 1;
+}

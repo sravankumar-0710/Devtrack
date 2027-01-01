@@ -15,7 +15,7 @@ import {
   buildDailyChartData, buildCategoryData,
 } from "../utils/helpers";
 import {
-  getTodayPlan, yearProgress, todayDayNum, PLAN_365, dateForDay, joinField, stageLabel, DSA_YEAR_TARGET,
+  getTodayPlan, yearProgress, todayDayNum, PLAN_365, dateForDay, joinField, stageLabel, DSA_YEAR_TARGET, getPlanStartDate,
 } from "../data/curriculum365";
 import { classifyDsaTopic } from "../data/dsaTopicGuide";
 
@@ -220,64 +220,61 @@ export function Dashboard({
           </Card>
 
           <LastSevenDaysCard engineState={engineState} setView={setView} />
+          <ReadinessSummaryCard
+            dsaSolved={dsaSolved}
+            githubCommits={githubCommits}
+            missedDays={missedDays}
+            missedCount={missedCount}
+            readiness={readiness}
+          />
         </div>
       </div>
 
-      {/* ── 4. BOTTOM ROW: READINESS & ACTIVITY | RECENT SESSIONS ───────────── */}
-      <div className="dash-two-col">
-        <ReadinessSummaryCard
-          dsaSolved={dsaSolved}
-          githubCommits={githubCommits}
-          missedDays={missedDays}
-          missedCount={missedCount}
-          readiness={readiness}
-        />
+      {/* ── 4. BOTTOM ROW: ACTIVITY GOALS (IF ANY) + RECENT SESSIONS ────────── */}
+      <div className={todayGoals.length > 0 ? "dash-two-col" : undefined}>
+        {todayGoals.length > 0 && (() => {
+          const doneCount = todayGoals.filter((g) => {
+            const done = entries.filter((e) => e.date === todayStr && e.categoryId === g.categoryId).reduce((a, b) => a + b.duration, 0);
+            return done >= g.targetSeconds;
+          }).length;
+          const allDone = doneCount === todayGoals.length;
+          return (
+            <Card>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+                <SectionLabel style={{ marginBottom: 0 }}>TODAY'S ACTIVITY GOALS</SectionLabel>
+                <span style={{ fontSize: 11, fontWeight: 700, color: allDone ? "#6EE7B7" : "#FCA5A5" }}>
+                  {doneCount} / {todayGoals.length} complete
+                </span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {todayGoals.map((goal) => {
+                  const cat = categories.find((c) => c.id === goal.categoryId);
+                  const doneSecs = entries.filter((e) => e.date === todayStr && e.categoryId === goal.categoryId).reduce((a, b) => a + b.duration, 0);
+                  return <ActivityGoalCard key={goal.id} goal={goal} category={cat} doneSecs={doneSecs} />;
+                })}
+              </div>
+            </Card>
+          );
+        })()}
 
-        <div className="dash-col-stack">
-          {todayGoals.length > 0 && (() => {
-            const doneCount = todayGoals.filter((g) => {
-              const done = entries.filter((e) => e.date === todayStr && e.categoryId === g.categoryId).reduce((a, b) => a + b.duration, 0);
-              return done >= g.targetSeconds;
-            }).length;
-            const allDone = doneCount === todayGoals.length;
-            return (
-              <Card>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-                  <SectionLabel style={{ marginBottom: 0 }}>TODAY'S ACTIVITY GOALS</SectionLabel>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: allDone ? "#6EE7B7" : "#FCA5A5" }}>
-                    {doneCount} / {todayGoals.length} complete
-                  </span>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  {todayGoals.map((goal) => {
-                    const cat = categories.find((c) => c.id === goal.categoryId);
-                    const doneSecs = entries.filter((e) => e.date === todayStr && e.categoryId === goal.categoryId).reduce((a, b) => a + b.duration, 0);
-                    return <ActivityGoalCard key={goal.id} goal={goal} category={cat} doneSecs={doneSecs} />;
-                  })}
-                </div>
-              </Card>
-            );
-          })()}
-
-          <Card>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <SectionLabel style={{ marginBottom: 0 }}>RECENT SESSIONS</SectionLabel>
-              {setView && (
-                <button onClick={() => setView("timer")} className="dash-inline-link">
-                  Timer <ArrowRight size={11} />
-                </button>
-              )}
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              {recentEntries.length === 0 && (
-                <span style={{ fontSize: 12, color: "#475569" }}>No sessions yet — start tracking in Timer.</span>
-              )}
-              {recentEntries.map((e) => (
-                <SessionRow key={e.id} e={e} categories={categories} projects={projects} deleteEntry={deleteEntry} />
-              ))}
-            </div>
-          </Card>
-        </div>
+        <Card>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+            <SectionLabel style={{ marginBottom: 0 }}>RECENT SESSIONS</SectionLabel>
+            {setView && (
+              <button onClick={() => setView("timer")} className="dash-inline-link">
+                Timer <ArrowRight size={11} />
+              </button>
+            )}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {recentEntries.length === 0 && (
+              <span style={{ fontSize: 12, color: "#475569" }}>No sessions yet — start tracking in Timer.</span>
+            )}
+            {recentEntries.map((e) => (
+              <SessionRow key={e.id} e={e} categories={categories} projects={projects} deleteEntry={deleteEntry} />
+            ))}
+          </div>
+        </Card>
       </div>
     </div>
   );
@@ -820,12 +817,13 @@ function ClipboardTaskRow({ task, done, onToggle }) {
 // ─── LAST 7 DAYS (NO DUPLICATE "NEXT 3 DAYS") ─────────────────────────────────
 
 function LastSevenDaysCard({ engineState = {}, setView }) {
+  const start = new Date(getPlanStartDate() + "T00:00:00");
   const days = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
-    const dayNum = Math.floor((d - new Date("2026-07-01T00:00:00")) / 86400000) + 1;
+    const dayNum = Math.floor((d - start) / 86400000) + 1;
     const done   = !!(engineState.completedDays || {})[dayNum];
-    days.push({ dayNum, date: d, done, label: d.toLocaleDateString(undefined, { weekday: "short" }) });
+    days.push({ dayNum, key: `${i}-${dayNum}`, date: d, done, label: d.toLocaleDateString(undefined, { weekday: "short" }) });
   }
 
   return (
@@ -841,7 +839,7 @@ function LastSevenDaysCard({ engineState = {}, setView }) {
 
       <div style={{ display: "flex", gap: 6 }}>
         {days.map((d) => (
-          <div key={d.dayNum} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
+          <div key={d.key} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
             <span style={{ fontSize: 9, color: "#64748B", fontWeight: 700 }}>{d.label.toUpperCase()}</span>
             <div style={{
               width: 32, height: 32, borderRadius: "50%",

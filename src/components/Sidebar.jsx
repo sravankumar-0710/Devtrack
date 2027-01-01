@@ -85,8 +85,8 @@ export function Sidebar({
         <div className="sidebar-brand">
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, overflow: "hidden" }}>
             <button
-              onClick={() => (collapsed ? onToggleCollapse?.() : handleSelect("dashboard"))}
-              title={collapsed ? "Expand sidebar" : "DEVTRACK"}
+              onClick={() => handleSelect("dashboard")}
+              title="Go to Dashboard"
               style={{
                 width: 34, height: 34, borderRadius: 9, flexShrink: 0, border: "none",
                 background: "linear-gradient(135deg,#6EE7B7,#3B82F6)",

@@ -4,7 +4,7 @@ import {
   Search, BookOpen, Code2, Brain, Wrench, X, Undo2, ExternalLink, Calendar,
 } from "lucide-react";
 import { Card } from "../components/Card";
-import { PLAN_365, PLAN_START_DATE, dateForDay, todayDayNum, joinField } from "../data/curriculum365";
+import { PLAN_365, getPlanStartDate, dateForDay, todayDayNum, joinField } from "../data/curriculum365";
 import { classifyDsaTopic } from "../data/dsaTopicGuide";
 
 const DIFFICULTY_COLORS = { Easy: "#6EE7B7", Medium: "#FCD34D", Hard: "#FCA5A5", Mixed: "#C4B5FD" };
@@ -32,16 +32,14 @@ function toDateInputValue(date) {
   return `${y}-${m}-${d}`;
 }
 
-function dayNumFromDateStr(dateStr) {
+function dayNumFromDateStr(dateStr, startIso) {
   if (!dateStr) return null;
-  const start = new Date(PLAN_START_DATE + "T00:00:00");
+  const start = new Date(startIso + "T00:00:00");
   const target = new Date(dateStr + "T00:00:00");
   if (Number.isNaN(target.getTime())) return null;
   const diff = Math.floor((target - start) / 86400000) + 1;
   return Math.max(1, Math.min(365, diff));
 }
-
-const PLAN_END_DATE_STR = toDateInputValue(dateForDay(365));
 
 /**
  * AllDaysView — windowed Focus Flow-style Study Planner.
@@ -49,10 +47,12 @@ const PLAN_END_DATE_STR = toDateInputValue(dateForDay(365));
  * position, cutting DOM size by >90% while keeping smooth scrolling accurate.
  */
 export function AllDaysView({
-  engineState = {}, isDayComplete, markDayComplete, markDayIncomplete,
+  engineState = {}, planStartDate, isDayComplete, markDayComplete, markDayIncomplete,
   toggleTrackComplete, isTrackComplete,
 }) {
-  const todayNum = todayDayNum();
+  const effectiveStartDate = planStartDate || getPlanStartDate();
+  const planEndDateStr = useMemo(() => toDateInputValue(dateForDay(365, effectiveStartDate)), [effectiveStartDate]);
+  const todayNum = todayDayNum(effectiveStartDate);
   const clampedToday = Math.max(1, Math.min(365, todayNum));
   const completedDays = engineState.completedDays || {};
   const totalDone = Object.keys(completedDays).length;
@@ -70,8 +70,9 @@ export function AllDaysView({
     const end = Math.min(365, clampedToday - 1 + 6 + WINDOW_OVERSCAN);
     return { start, end };
   });
-  const [visibleRange, setVisibleRange] = useState({ start: Math.max(1, clampedToday - 2), end: Math.min(365, clampedToday + 2) });
+  const [visibleRange, setVisibleRange] = useState({ start: clampedToday, end: Math.min(365, clampedToday + 4) });
   const [dateInput, setDateInput] = useState(() => toDateInputValue(dateForDay(clampedToday)));
+  const [dayNumInput, setDayNumInput] = useState(String(clampedToday));
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all"); // all | done | missed | upcoming
   const [openStages, setOpenStages] = useState(() => {
@@ -171,6 +172,7 @@ export function AllDaysView({
     animRafRef.current = requestAnimationFrame(step);
   }, [filteredDays.length, syncWindowFromScroll]);
 
+  // Scroll so the target day sits as the FIRST (leftmost) visible column
   const scrollToDay = useCallback((dayNum, smooth = true) => {
     const el = scrollerRef.current;
     if (!el) return;
@@ -179,7 +181,12 @@ export function AllDaysView({
 
     const totalWidth = Math.max(0, filteredDays.length * COL_STRIDE - COL_GAP);
     const maxScroll = Math.max(0, totalWidth - el.clientWidth);
-    const desired = Math.max(0, Math.min(maxScroll, idx * COL_STRIDE - (el.clientWidth - COL_WIDTH) / 2));
+    const desired = Math.max(0, Math.min(maxScroll, idx * COL_STRIDE));
+
+    // Pre-expand window around destination before setting scrollLeft so target mounts cleanly
+    const winStart = Math.max(0, idx - WINDOW_OVERSCAN);
+    const winEnd = Math.min(filteredDays.length, idx + 8 + WINDOW_OVERSCAN);
+    setWindowBounds({ start: winStart, end: winEnd });
 
     if (!smooth) {
       stopLerp();
@@ -191,12 +198,19 @@ export function AllDaysView({
     }
   }, [filteredDays, stopLerp, startLerp, syncWindowFromScroll]);
 
-  // Center reliably on Today strictly once on initial mount
+  // Land reliably with Today as the FIRST column on initial open
   useEffect(() => {
     if (viewMode !== "week" || hasAutoScrolled.current) return;
     hasAutoScrolled.current = true;
-    const t = setTimeout(() => scrollToDay(clampedToday, false), 30);
-    return () => clearTimeout(t);
+    const run = () => scrollToDay(clampedToday, false);
+    const r1 = requestAnimationFrame(run);
+    const t1 = setTimeout(run, 80);
+    const t2 = setTimeout(run, 240);
+    return () => {
+      cancelAnimationFrame(r1);
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode]);
 
@@ -262,10 +276,12 @@ export function AllDaysView({
     startLerp(base + deltaDays * COL_STRIDE);
   };
 
-  const jumpToDate = (dateStr) => {
-    setDateInput(dateStr);
-    const dayNum = dayNumFromDateStr(dateStr);
-    if (!dayNum) return;
+  const jumpToDayNumber = (raw) => {
+    const parsed = parseInt(raw, 10);
+    if (Number.isNaN(parsed)) return;
+    const dayNum = Math.max(1, Math.min(365, parsed));
+    setDayNumInput(String(dayNum));
+    setDateInput(toDateInputValue(dateForDay(dayNum)));
     setFilter("all");
     setQuery("");
     setSelectedDayNum(dayNum);
@@ -280,7 +296,15 @@ export function AllDaysView({
     }
   };
 
-  const jumpToToday = () => jumpToDate(toDateInputValue(dateForDay(clampedToday)));
+  const jumpToDate = (dateStr) => {
+    setDateInput(dateStr);
+    const dayNum = dayNumFromDateStr(dateStr, effectiveStartDate);
+    if (!dayNum) return;
+    setDayNumInput(String(dayNum));
+    jumpToDayNumber(dayNum);
+  };
+
+  const jumpToToday = () => jumpToDayNumber(clampedToday);
 
   const toggleStage = (stage) => {
     setOpenStages((prev) => {
@@ -341,11 +365,45 @@ export function AllDaysView({
               <input
                 type="date"
                 value={dateInput}
-                min={PLAN_START_DATE}
-                max={PLAN_END_DATE_STR}
+                min={effectiveStartDate}
+                max={planEndDateStr}
                 onChange={(e) => jumpToDate(e.target.value)}
               />
             </label>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                jumpToDayNumber(dayNumInput);
+              }}
+              className="planner-date-picker"
+              style={{ gap: 5, cursor: "text" }}
+              title="Jump by Day number (1–365)"
+            >
+              <span style={{ fontSize: 10, fontWeight: 700, color: "#64748B" }}>DAY</span>
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={dayNumInput}
+                onChange={(e) => setDayNumInput(e.target.value)}
+                placeholder="1–365"
+                style={{
+                  width: 50, background: "transparent", border: "none", outline: "none",
+                  padding: 0, fontSize: 11, fontWeight: 700, color: "#E2E8F0", fontFamily: "inherit",
+                }}
+              />
+              <button
+                type="submit"
+                style={{
+                  border: "none", background: "rgba(110,231,183,0.14)", color: "#6EE7B7",
+                  borderRadius: 5, padding: "2px 7px", fontSize: 10, fontWeight: 700,
+                  cursor: "pointer", fontFamily: "inherit",
+                }}
+              >
+                Go
+              </button>
+            </form>
 
             {viewMode === "week" && (
               <div className="planner-week-nav">

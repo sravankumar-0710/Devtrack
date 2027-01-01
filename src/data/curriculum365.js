@@ -443,17 +443,33 @@ export function dayTracks(plan) {
   ];
 }
 
+// Active per-user start date (defaults to PLAN_START_DATE for existing accounts/tests)
+let activeStartDate = PLAN_START_DATE;
+
+export function setActivePlanStartDate(isoDate) {
+  activeStartDate = (isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)) ? isoDate : PLAN_START_DATE;
+}
+
+export function getPlanStartDate() {
+  return activeStartDate;
+}
+
+function resolveStart(startDate) {
+  const iso = (startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) ? startDate : activeStartDate;
+  return new Date(iso + "T00:00:00");
+}
+
 /** Given a 1-based day number, return its Date. */
-export function dateForDay(dayNum) {
-  const start = new Date(PLAN_START_DATE + "T00:00:00");
+export function dateForDay(dayNum, startDate) {
+  const start = resolveStart(startDate);
   const d = new Date(start);
   d.setDate(d.getDate() + (dayNum - 1));
   return d;
 }
 
 /** The 1-based day number for "today" (may be <1 before start, or >365 after the plan ends). */
-export function todayDayNum() {
-  const start = new Date(PLAN_START_DATE + "T00:00:00");
+export function todayDayNum(startDate) {
+  const start = resolveStart(startDate);
   return Math.floor((new Date() - start) / 86400000) + 1;
 }
 
@@ -464,18 +480,18 @@ export function getPlanForDay(dayNum) {
 }
 
 /** Return the plan entry for a given calendar Date (or null if outside the plan). */
-export function getDayPlan(date = new Date()) {
-  const start = new Date(PLAN_START_DATE + "T00:00:00");
+export function getDayPlan(date = new Date(), startDate) {
+  const start = resolveStart(startDate);
   const dayNum = Math.floor((date - start) / 86400000) + 1;
   return getPlanForDay(dayNum);
 }
 
 /** Return the plan entry for today. */
-export function getTodayPlan() { return getDayPlan(new Date()); }
+export function getTodayPlan(startDate) { return getDayPlan(new Date(), startDate); }
 
 /** 0-based progress through the year (0.0 – 1.0). */
-export function yearProgress() {
-  const start = new Date(PLAN_START_DATE + "T00:00:00");
+export function yearProgress(startDate) {
+  const start = resolveStart(startDate);
   const diff = Math.floor((new Date() - start) / 86400000);
   return Math.max(0, Math.min(1, diff / 365));
 }

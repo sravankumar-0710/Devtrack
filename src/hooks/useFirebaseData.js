@@ -3,13 +3,32 @@ import { ref, onValue, set, update, remove } from "firebase/database";
 import { db } from "../firebase";
 import { PRESET_CATEGORIES, PRESET_PROJECTS, DEFAULT_GOALS } from "../data/constants";
 
+const LOCAL_KEY = "devtrack_local_core";
+
 function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function readLocalCore() {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalCore(data) {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
+  } catch (err) {
+    console.error("LocalStorage error:", err);
+  }
+}
+
 /**
- * useFirebaseData — syncs core app data to/from Firebase Realtime Database
- * using per-item keyed writes so concurrent edits never overwrite whole collections.
+ * useFirebaseData — syncs core app data to Firebase Realtime Database
+ * (using keyed per-item writes), or directly to localStorage when uid === "local".
  */
 export function useFirebaseData(uid, onError) {
   const [entries,       setEntries]       = useState([]);
@@ -19,13 +38,48 @@ export function useFirebaseData(uid, onError) {
   const [activityGoals, setActivityGoals] = useState([]);
   const [synced,        setSynced]        = useState(false);
 
+  const isLocal = uid === "local";
+
   const reportError = useCallback((label, err) => {
     console.error(`Firebase error (${label}):`, err);
     onError?.(`Failed to save (${label}). Check your connection.`);
   }, [onError]);
 
+  // Persist snapshot for local mode
+  const saveLocalSnapshot = useCallback((patch) => {
+    const existing = readLocalCore() || {
+      entries: [],
+      categories: PRESET_CATEGORIES,
+      projects: PRESET_PROJECTS,
+      goals: DEFAULT_GOALS,
+      activityGoals: [],
+    };
+    writeLocalCore({ ...existing, ...patch });
+  }, []);
+
   useEffect(() => {
     if (!uid) return;
+
+    if (uid === "local") {
+      const data = readLocalCore();
+      if (data) {
+        setEntries(data.entries || []);
+        setCategories(data.categories || PRESET_CATEGORIES);
+        setProjects(data.projects || PRESET_PROJECTS);
+        setGoals(data.goals || DEFAULT_GOALS);
+        setActivityGoals(data.activityGoals || []);
+      } else {
+        writeLocalCore({
+          entries: [],
+          categories: PRESET_CATEGORIES,
+          projects: PRESET_PROJECTS,
+          goals: DEFAULT_GOALS,
+          activityGoals: [],
+        });
+      }
+      setSynced(true);
+      return;
+    }
 
     const userRef = ref(db, `users/${uid}`);
     const unsub = onValue(
@@ -58,19 +112,26 @@ export function useFirebaseData(uid, onError) {
     return unsub;
   }, [uid, reportError]);
 
-  // ── Keyed per-item mutations ────────────────────────────────────────────────
   const addEntry = (entry) => {
     const id = makeId();
     const newEntry = { ...entry, id, createdAt: new Date().toISOString() };
-    setEntries((prev) => [...prev, newEntry]);
-    if (uid) {
+    setEntries((prev) => {
+      const next = [...prev, newEntry];
+      if (isLocal) saveLocalSnapshot({ entries: next });
+      return next;
+    });
+    if (uid && !isLocal) {
       set(ref(db, `users/${uid}/entries/${id}`), newEntry).catch((err) => reportError("add entry", err));
     }
   };
 
   const deleteEntry = (id) => {
-    setEntries((prev) => prev.filter((e) => e.id !== id));
-    if (uid) {
+    setEntries((prev) => {
+      const next = prev.filter((e) => e.id !== id);
+      if (isLocal) saveLocalSnapshot({ entries: next });
+      return next;
+    });
+    if (uid && !isLocal) {
       remove(ref(db, `users/${uid}/entries/${id}`)).catch((err) => reportError("delete entry", err));
     }
   };
@@ -78,15 +139,23 @@ export function useFirebaseData(uid, onError) {
   const addCategory = (c) => {
     const id = makeId();
     const item = { ...c, id };
-    setCategories((prev) => [...prev, item]);
-    if (uid) {
+    setCategories((prev) => {
+      const next = [...prev, item];
+      if (isLocal) saveLocalSnapshot({ categories: next });
+      return next;
+    });
+    if (uid && !isLocal) {
       set(ref(db, `users/${uid}/categories/${id}`), item).catch((err) => reportError("add category", err));
     }
   };
 
   const deleteCategory = (id) => {
-    setCategories((prev) => prev.filter((c) => c.id !== id));
-    if (uid) {
+    setCategories((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      if (isLocal) saveLocalSnapshot({ categories: next });
+      return next;
+    });
+    if (uid && !isLocal) {
       remove(ref(db, `users/${uid}/categories/${id}`)).catch((err) => reportError("delete category", err));
     }
   };
@@ -94,15 +163,23 @@ export function useFirebaseData(uid, onError) {
   const addProject = (p) => {
     const id = makeId();
     const item = { ...p, id };
-    setProjects((prev) => [...prev, item]);
-    if (uid) {
+    setProjects((prev) => {
+      const next = [...prev, item];
+      if (isLocal) saveLocalSnapshot({ projects: next });
+      return next;
+    });
+    if (uid && !isLocal) {
       set(ref(db, `users/${uid}/projects/${id}`), item).catch((err) => reportError("add project", err));
     }
   };
 
   const deleteProject = (id) => {
-    setProjects((prev) => prev.filter((p) => p.id !== id));
-    if (uid) {
+    setProjects((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      if (isLocal) saveLocalSnapshot({ projects: next });
+      return next;
+    });
+    if (uid && !isLocal) {
       remove(ref(db, `users/${uid}/projects/${id}`)).catch((err) => reportError("delete project", err));
     }
   };
@@ -111,30 +188,43 @@ export function useFirebaseData(uid, onError) {
     const id = makeId();
     const now = new Date().toISOString();
     const item = { ...goal, id, createdAt: now, updatedAt: now };
-    setActivityGoals((prev) => [...prev, item]);
-    if (uid) {
+    setActivityGoals((prev) => {
+      const next = [...prev, item];
+      if (isLocal) saveLocalSnapshot({ activityGoals: next });
+      return next;
+    });
+    if (uid && !isLocal) {
       set(ref(db, `users/${uid}/activityGoals/${id}`), item).catch((err) => reportError("add activity goal", err));
     }
   };
 
   const updateActivityGoal = (id, patch) => {
     const nextPatch = { ...patch, updatedAt: new Date().toISOString() };
-    setActivityGoals((prev) => prev.map((g) => (g.id === id ? { ...g, ...nextPatch } : g)));
-    if (uid) {
+    setActivityGoals((prev) => {
+      const next = prev.map((g) => (g.id === id ? { ...g, ...nextPatch } : g));
+      if (isLocal) saveLocalSnapshot({ activityGoals: next });
+      return next;
+    });
+    if (uid && !isLocal) {
       update(ref(db, `users/${uid}/activityGoals/${id}`), nextPatch).catch((err) => reportError("update activity goal", err));
     }
   };
 
   const deleteActivityGoal = (id) => {
-    setActivityGoals((prev) => prev.filter((g) => g.id !== id));
-    if (uid) {
+    setActivityGoals((prev) => {
+      const next = prev.filter((g) => g.id !== id);
+      if (isLocal) saveLocalSnapshot({ activityGoals: next });
+      return next;
+    });
+    if (uid && !isLocal) {
       remove(ref(db, `users/${uid}/activityGoals/${id}`)).catch((err) => reportError("delete activity goal", err));
     }
   };
 
   const updateGoals = (newGoals) => {
     setGoals(newGoals);
-    if (uid) {
+    if (isLocal) saveLocalSnapshot({ goals: newGoals });
+    if (uid && !isLocal) {
       set(ref(db, `users/${uid}/goals`), newGoals).catch((err) => reportError("update goals", err));
     }
   };
@@ -146,6 +236,10 @@ export function useFirebaseData(uid, onError) {
     const g  = backup.goals         || DEFAULT_GOALS;
     const ag = backup.activityGoals || [];
     setEntries(e); setCategories(c); setProjects(p); setGoals(g); setActivityGoals(ag);
+    if (isLocal) {
+      writeLocalCore({ entries: e, categories: c, projects: p, goals: g, activityGoals: ag });
+      return;
+    }
     if (uid) {
       update(ref(db, `users/${uid}`), {
         entries:       arrayToObject(e),

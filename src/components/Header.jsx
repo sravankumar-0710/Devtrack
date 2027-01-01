@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { LogOut, Menu, Clock, Flame } from "lucide-react";
+import { LogOut, Menu, Clock, Flame, Home, HardDrive } from "lucide-react";
 import { NAV_ITEMS, CONSISTENCY_NAV_ITEMS } from "../data/constants";
 import { fmtDuration } from "../utils/helpers";
 
@@ -48,6 +48,17 @@ export function Header({ view, setView, streak, todaySeconds, user, logout, onOp
           <Menu size={18} />
         </button>
 
+        {view !== "dashboard" && (
+          <button
+            onClick={() => setView("dashboard")}
+            className="btn-accent-soft"
+            style={{ padding: "5px 10px", fontSize: 11 }}
+            title="Go to Dashboard"
+          >
+            <Home size={13} /> Home
+          </button>
+        )}
+
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <h1 style={{
             fontSize: 15, fontWeight: 700, color: "#fff", margin: 0,
@@ -87,6 +98,15 @@ export function Header({ view, setView, streak, todaySeconds, user, logout, onOp
 
         {user && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, paddingLeft: 4, borderLeft: "1px solid rgba(255,255,255,0.08)" }}>
+            {user.isLocal && (
+              <span
+                className="topbar-meta-pill"
+                title="Data is stored locally in this browser"
+                style={{ color: "#93C5FD", padding: "3px 8px", fontSize: 10 }}
+              >
+                <HardDrive size={11} /> Local
+              </span>
+            )}
             {user.photoURL ? (
               <img
                 src={user.photoURL}

@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { Card } from "../components/Card";
 import { ReadinessPanel } from "../components/ReadinessPanel";
-import { getTodayPlan, yearProgress, PLAN_START_DATE, joinField, stageLabel, DSA_YEAR_TARGET } from "../data/curriculum365";
+import { getTodayPlan, yearProgress, getPlanStartDate, joinField, stageLabel, DSA_YEAR_TARGET } from "../data/curriculum365";
 import { classifyDsaTopic } from "../data/dsaTopicGuide";
 import { QUOTES } from "../data/consistencyConstants";
 import { fmtDuration } from "../utils/helpers";
@@ -72,7 +72,8 @@ export function DailyPlanView({
   const greeting = useGreeting();
   const weeklyPct = goals?.weekly ? Math.min(100, Math.round((weekSeconds / goals.weekly) * 100)) : 0;
 
-  const startDate = new Date(PLAN_START_DATE + "T00:00:00");
+  const planStartIso = getPlanStartDate();
+  const startDate = new Date(planStartIso + "T00:00:00");
   const elapsed   = Math.max(0, Math.floor((new Date() - startDate) / 86400000));
 
   return (
@@ -241,7 +242,7 @@ export function DailyPlanView({
         <Card style={{ marginBottom: 20 }}>
           <div style={{ fontSize: 13, color: "#64748B", padding: 8 }}>
             {elapsed < 0
-              ? `Your plan starts on ${PLAN_START_DATE}.`
+              ? `Your plan starts on ${planStartIso}.`
               : "You have completed all 365 days."}
           </div>
         </Card>

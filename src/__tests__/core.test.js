@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { fmt, fmtDuration, fmtH, calcStreak, buildCategoryData } from "../utils/helpers";
+import { dateForDay, todayDayNum } from "../data/curriculum365";
 import {
   emptyEngineState,
   logDSA,
@@ -87,5 +88,17 @@ describe("missionEngine (unified curriculum365)", () => {
 
     const bonus = getBonusDay(state, 5);
     expect(bonus.day).toBe(6);
+  });
+
+  it("isolates Day 1 per user via planStartDate", () => {
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const tenDaysAgo = new Date(today);
+    tenDaysAgo.setDate(tenDaysAgo.getDate() - 9);
+    const tenDaysAgoStr = `${tenDaysAgo.getFullYear()}-${String(tenDaysAgo.getMonth() + 1).padStart(2, "0")}-${String(tenDaysAgo.getDate()).padStart(2, "0")}`;
+
+    expect(todayDayNum(todayStr)).toBe(1);
+    expect(todayDayNum(tenDaysAgoStr)).toBe(10);
+    expect(dateForDay(1, todayStr).getDate()).toBe(today.getDate());
   });
 });

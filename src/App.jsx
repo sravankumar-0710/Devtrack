@@ -124,7 +124,10 @@ export default function App() {
   };
 
   // ── Auth ────────────────────────────────────────────────────────────────────
-  const { user, loading: authLoading, signIn, logout } = useAuth();
+  const {
+    user, planStartDate, loading: authLoading, error: authError, notice: authNotice,
+    clearMessages, signIn, signUpWithEmail, signInWithEmail, resetPassword, signInLocal, logout,
+  } = useAuth();
 
   // ── Core Firebase data (keyed writes + error callback) ──────────────────────
   const {
@@ -254,7 +257,17 @@ export default function App() {
   if (!user) {
     return (
       <ErrorBoundary fullScreen>
-        <LoginView signIn={signIn} loading={authLoading} />
+        <LoginView
+          signIn={signIn}
+          signUpWithEmail={signUpWithEmail}
+          signInWithEmail={signInWithEmail}
+          resetPassword={resetPassword}
+          signInLocal={signInLocal}
+          loading={authLoading}
+          error={authError}
+          notice={authNotice}
+          clearMessages={clearMessages}
+        />
       </ErrorBoundary>
     );
   }
@@ -274,11 +287,11 @@ export default function App() {
   const ActiveView = VIEW_MAP[view] || Dashboard;
   const completedMap       = engine.engineState?.completedDays || {};
   const completedDaysCount = Object.keys(completedMap).length;
-  const currentPlanDay     = todayDayNum();
+  const currentPlanDay     = todayDayNum(planStartDate);
   const missedDaysCount    = PLAN_365.filter((d) => d.day < currentPlanDay && !completedMap[d.day]).length;
 
   const sharedProps = {
-    view, setView,
+    view, setView, planStartDate,
     entries, categories,
     projects: unifiedProjects,
     devProjects: unifiedProjects,
